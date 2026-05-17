@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell(py *)",
+      "PowerShell(Get-Command *)",
+      "Skill(update-config)",
+      "Bash(python *)",
+      "Bash(echo \"exit:$?\")",
+      "Skill(claude-api)"
+    ]
+  }
+}
