@@ -6,7 +6,14 @@
       "Skill(update-config)",
       "Bash(python *)",
       "Bash(echo \"exit:$?\")",
-      "Skill(claude-api)"
+      "Skill(claude-api)",
+      "WebSearch",
+      "WebFetch(domain:lpderecho.pe)",
+      "WebFetch(domain:personas.sunat.gob.pe)",
+      "WebFetch(domain:www.sunat.gob.pe)",
+      "WebFetch(domain:bybconsultores.pe)",
+      "WebFetch(domain:www.gob.pe)",
+      "WebFetch(domain:renta.sunat.gob.pe)"
     ]
   }
 }
