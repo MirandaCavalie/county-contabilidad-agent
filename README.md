@@ -66,6 +66,7 @@ uvicorn src.api.routes:app --reload
 | POST | `/api/v1/retention` | Retención de un recibo |
 | POST | `/api/v1/obligations` | Resumen de obligaciones |
 | POST | `/api/v1/suspension-advice` | Asesor de suspensión de retenciones (FV 1609) |
+| POST | `/api/v1/projection` | Proyección anual "sin sorpresas" |
 | POST | `/api/v1/agent/chat` | Agente conversacional (requiere `ANTHROPIC_API_KEY`) |
 
 Documentación interactiva en `/docs`.

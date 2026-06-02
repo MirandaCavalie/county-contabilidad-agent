@@ -142,3 +142,30 @@ class SuspensionAdvice(BaseModel):
 
     recommendation: SuspensionRecommendation
     notes: list[str]
+
+
+class ProjectionResult(BaseModel):
+    """Proyección "sin sorpresas" de la liquidación anual a fin de año.
+
+    Reutiliza el motor anual: si se alimenta con los ingresos reales del año
+    completo, ``annual`` y ``projected_balance`` coinciden exactamente con la
+    calculadora anual.
+    """
+
+    year: int
+    income_received_so_far: Decimal
+    remaining_income: Decimal
+    projected_annual_income: Decimal
+
+    annual: AnnualTaxResult = Field(
+        description="Liquidación anual proyectada completa (impuesto, saldo, desglose)."
+    )
+    retentions_so_far: Decimal
+    payments_so_far: Decimal
+    projected_balance: Decimal = Field(
+        description="Saldo proyectado a fin de año: positivo = a pagar; negativo = a favor."
+    )
+    recommended_monthly_reserve: Decimal = Field(
+        description="Cuánto reservar por mes para cubrir el saldo a pagar (0 si no aplica)."
+    )
+    notes: list[str]

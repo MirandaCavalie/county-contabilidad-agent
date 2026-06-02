@@ -20,6 +20,7 @@ from decimal import Decimal
 from src.config.tax_params import TaxParams
 from src.engine.annual_tax import compute_annual_tax
 from src.engine.obligations import can_request_suspension
+from src.engine.projection import project_future_retention
 from src.models.income import AnnualIncome
 from src.models.tax_result import SuspensionAdvice, SuspensionRecommendation
 from src.models.taxpayer import TaxpayerProfile
@@ -84,10 +85,11 @@ def suspension_advice(
 
     estimated_tax = _estimated_annual_tax(params, profile, projected, fifth)
 
+    # Proyección compartida con F4 (engine/projection.py): no duplicar la lógica.
     remaining_income = projected - received
     if remaining_income < 0:
         remaining_income = Decimal("0")
-    future_retention = money(remaining_income * params.retention_rate)
+    future_retention = project_future_retention(remaining_income, params.retention_rate)
     total_retention = money(ret_so_far + future_retention)
 
     projected_saldo = money(max(Decimal("0"), total_retention - estimated_tax))

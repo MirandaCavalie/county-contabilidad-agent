@@ -21,7 +21,7 @@
 #         tramos: 5UIT 27,500 | 20UIT 110,000 | 35UIT 192,500 | 45UIT 247,500
 #
 # Tipos de caso (campo `tipo`): anual | retencion | pago_cuenta | obligaciones |
-#                               suspension
+#                               suspension | projection
 # =============================================================================
 
 # -----------------------------------------------------------------------------
@@ -1204,3 +1204,134 @@
     48,126 > 48,125 → NO califica. Impuesto: ded20 9,625.20 → neta 38,500.80 →
     imponible 0.80 → 0.80×8% = 0.064 → 0.06. (El asesor informa, pero no puede
     recomendar suspender porque supera el umbral por S/ 1.)
+
+# -----------------------------------------------------------------------------
+# M. PROYECCIÓN "SIN SORPRESAS" (F4) — ¿cuánto voy a deber este año?
+# -----------------------------------------------------------------------------
+# La proyección reutiliza el motor anual: ingreso anual proyectado = percibido +
+# estimación de lo que falta; se liquida con el motor verificado restando las
+# retenciones/pagos a cuenta ya hechos. Invariante: con los ingresos reales del
+# año completo (remaining=0), el resultado == calculadora anual (ver
+# tests/test_projection_consistency).
+
+- id: projection_2026_01_saldo_a_favor_mitad_año
+  tipo: projection
+  descripcion: "A mitad de año, con retenciones altas: proyecta saldo a favor."
+  año_fiscal: 2026
+  inputs:
+    profile: only_4ta
+    income_received_so_far: 30000
+    remaining_income: 30000
+    retentions_so_far: 2400
+    months_remaining: 6
+  expected:
+    projected_annual_income: 60000.00
+    impuesto_proyectado: 760.00
+    projected_balance: -1640.00
+    recommended_monthly_reserve: 0.00
+  fuente: "Art. 45/46/53/87 LIR. Reutiliza compute_annual_tax."
+  verificacion_manual: |
+    Proyectado 30,000 + 30,000 = 60,000. Impuesto anual: ded20 12,000 → neta
+    48,000 → imponible 9,500 → 760. Saldo = 760 − 2,400 (ret) = −1,640 (a favor).
+    Reserva mensual 0 (no hay nada que pagar).
+
+- id: projection_2026_02_a_pagar_reserva
+  tipo: projection
+  descripcion: "Proyecta saldo a pagar y sugiere reserva mensual."
+  año_fiscal: 2026
+  inputs:
+    profile: only_4ta
+    income_received_so_far: 60000
+    remaining_income: 60000
+    retentions_so_far: 4800
+    months_remaining: 6
+  expected:
+    projected_annual_income: 120000.00
+    impuesto_proyectado: 6400.00
+    projected_balance: 1600.00
+    recommended_monthly_reserve: 266.67
+  fuente: "Art. 53/86/87 LIR."
+  verificacion_manual: |
+    Proyectado 120,000. Impuesto: ded20 24,000 → neta 96,000 → imponible 57,500
+    → 2,200 + (57,500−27,500)×0.14 = 6,400. Saldo = 6,400 − 4,800 = 1,600 a pagar.
+    Reserva = 1,600 / 6 meses = 266.666… → 266.67.
+
+- id: projection_2026_03_consistencia_año_completo
+  tipo: projection
+  descripcion: "Ingreso real del año completo (remaining=0): debe igualar la anual."
+  año_fiscal: 2026
+  inputs:
+    profile: only_4ta
+    income_received_so_far: 60000
+    remaining_income: 0
+    retentions_so_far: 0
+    months_remaining: 0
+  expected:
+    projected_annual_income: 60000.00
+    impuesto_proyectado: 760.00
+    projected_balance: 760.00
+    recommended_monthly_reserve: 0.00
+  fuente: "Invariante de consistencia: proyección con año completo == calculadora anual."
+  verificacion_manual: |
+    Proyectado 60,000 (nada por percibir). Impuesto 760 (idéntico a la
+    calculadora anual de 60,000). Sin créditos → saldo 760. Reserva 0 (months=0).
+
+- id: projection_2026_04_alto_multitramo
+  tipo: projection
+  descripcion: "Ingreso alto que cruza tres tramos; reserva con 4 meses restantes."
+  año_fiscal: 2026
+  inputs:
+    profile: only_4ta
+    income_received_so_far: 100000
+    remaining_income: 100000
+    retentions_so_far: 8000
+    months_remaining: 4
+  expected:
+    projected_annual_income: 200000.00
+    impuesto_proyectado: 15705.00
+    projected_balance: 7705.00
+    recommended_monthly_reserve: 1926.25
+  fuente: "Art. 53/87 LIR (escala acumulativa)."
+  verificacion_manual: |
+    Proyectado 200,000. Impuesto 15,705 (2,200 + 11,550 + 1,955). Saldo =
+    15,705 − 8,000 = 7,705 a pagar. Reserva = 7,705 / 4 = 1,926.25.
+
+- id: projection_2026_05_director
+  tipo: projection
+  descripcion: "Director (33b): proyección sin deducción del 20%."
+  año_fiscal: 2026
+  inputs:
+    profile: director
+    income_received_so_far: 20000
+    remaining_income: 20000
+    retentions_so_far: 0
+    months_remaining: 6
+  expected:
+    projected_annual_income: 40000.00
+    impuesto_proyectado: 120.00
+    projected_balance: 120.00
+    recommended_monthly_reserve: 20.00
+  fuente: "Art. 33b/46/53 LIR."
+  verificacion_manual: |
+    33b sin 20%. Proyectado 40,000 → neta 40,000 → imponible 1,500 → 120.
+    Saldo 120 a pagar. Reserva = 120 / 6 = 20.
+
+- id: projection_2026_06_bajo_sin_impuesto
+  tipo: projection
+  descripcion: "Ingreso bajo: impuesto proyectado 0, sin saldo."
+  año_fiscal: 2026
+  inputs:
+    profile: only_4ta
+    income_received_so_far: 10000
+    remaining_income: 10000
+    retentions_so_far: 0
+    months_remaining: 6
+  expected:
+    projected_annual_income: 20000.00
+    impuesto_proyectado: 0.00
+    projected_balance: 0.00
+    recommended_monthly_reserve: 0.00
+  fuente: "Art. 46 LIR (bajo 7 UIT no hay impuesto)."
+  verificacion_manual: |
+    Proyectado 20,000 → ded20 4,000 → neta 16,000 < 38,500 → imponible 0 →
+    impuesto 0 → saldo 0. Nada que reservar.

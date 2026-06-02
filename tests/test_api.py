@@ -77,6 +77,26 @@ def test_suspension_advice_endpoint_recommends_suspending():
     assert Decimal(str(body["cash_savings_by_suspending"])) == Decimal("1440.00")
 
 
+def test_projection_endpoint():
+    r = client.post(
+        "/api/v1/projection",
+        json={
+            "year": 2026,
+            "profile": "only_4ta",
+            "income_received_so_far": "60000",
+            "remaining_income": "60000",
+            "retentions_so_far": "4800",
+            "months_remaining": 6,
+        },
+    )
+    assert r.status_code == 200
+    body = r.json()
+    assert Decimal(str(body["projected_annual_income"])) == Decimal("120000.00")
+    assert Decimal(str(body["projected_balance"])) == Decimal("1600.00")
+    assert Decimal(str(body["recommended_monthly_reserve"])) == Decimal("266.67")
+    assert Decimal(str(body["annual"]["computed_tax"])) == Decimal("6400.00")
+
+
 def test_unsupported_year_returns_404():
     r = client.post("/api/v1/annual-tax", json={"year": 1999, "gross_33a": "60000"})
     assert r.status_code == 404
