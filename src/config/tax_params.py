@@ -6,8 +6,8 @@ recibe un ``TaxParams`` y opera sobre él. Cambiar de año = cambiar de tabla.
 Fuentes legales:
 - UIT 2026: DS 301-2025-EF -> S/ 5,500
 - UIT 2025: DS 260-2024-EF -> S/ 5,350
-- Umbrales 2026: RS 000390-2025/SUNAT
-- Umbrales 2025: RS 000352-2024/SUNAT
+- Umbrales 2026: RS 000390-2025/SUNAT (Art. 3)
+- Umbrales 2025: RS 000297-2024/SUNAT (Art. 3) -- PDF oficial verificado
 - Escala progresiva: Art. 53 del TUO de la LIR (DS 179-2004-EF)
 - Deducción 20%: Art. 45 LIR | Deducción 7 UIT: Art. 46 LIR
 - Deducción adicional 3 UIT: Art. 46 penúltimo párrafo LIR
@@ -124,6 +124,7 @@ _REGISTRY: dict[int, TaxParams] = {
     2026: TaxParams(
         year=2026,
         uit=D("5500"),
+        # RS 000390-2025/SUNAT, Art. 3: a) 4,010  b) 3,208  c) 48,125  d) 38,500
         monthly_threshold_only_4ta=D("4010"),
         monthly_threshold_director_or_4ta5ta=D("3208"),
         annual_suspension_only_4ta=D("48125"),
@@ -132,12 +133,15 @@ _REGISTRY: dict[int, TaxParams] = {
     2025: TaxParams(
         year=2025,
         uit=D("5350"),
-        monthly_threshold_only_4ta=D("3754"),
-        # El prompt no fija el umbral mensual director/4ta+5ta 2025; se usa el
-        # valor oficial de RS 000352-2024/SUNAT (S/ 3,003).
-        monthly_threshold_director_or_4ta5ta=D("3003"),
-        annual_suspension_only_4ta=D("45063"),
-        annual_suspension_director_or_4ta5ta=D("36050"),
+        # RS 000297-2024/SUNAT, Art. 3 (PDF oficial verificado):
+        #   a) S/ 3,901 mensual  (solo 4ta / 4ta+5ta general)
+        #   b) S/ 3,121 mensual  (director 33b / 4ta+5ta especial)
+        #   c) S/ 46,813 anual   (suspensión, supuesto a = 8.75 UIT)
+        #   d) S/ 37,450 anual   (suspensión, supuesto b = 7 UIT)
+        monthly_threshold_only_4ta=D("3901"),
+        monthly_threshold_director_or_4ta5ta=D("3121"),
+        annual_suspension_only_4ta=D("46813"),
+        annual_suspension_director_or_4ta5ta=D("37450"),
     ),
 }
 
