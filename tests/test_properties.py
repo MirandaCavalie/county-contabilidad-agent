@@ -14,6 +14,7 @@ from hypothesis import strategies as st
 
 from src.config.tax_params import get_tax_params
 from src.engine.annual_tax import compute_annual_tax, progressive_tax
+from src.engine.projection import compute_projection
 from src.engine.suspension import suspension_advice
 from src.models.income import AnnualIncome
 from src.models.tax_result import SuspensionRecommendation
@@ -161,3 +162,35 @@ def test_suspension_invariantes(
         assert res.recommendation != SuspensionRecommendation.NO_CALIFICA
     # El ahorro por suspender nunca supera la retención futura evitable.
     assert res.cash_savings_by_suspending <= res.projected_future_retention
+
+
+# --- Proyección -----------------------------------------------------------
+
+
+@settings(max_examples=200, deadline=None, suppress_health_check=[HealthCheck.too_slow])
+@given(received=amounts, remaining=amounts, year=years)
+def test_proyeccion_impuesto_no_negativo(received: Decimal, remaining: Decimal, year: int):
+    res = compute_projection(
+        params=get_tax_params(year),
+        income_received_so_far=received,
+        remaining_income=remaining,
+    )
+    assert res.annual.computed_tax >= 0
+    assert res.recommended_monthly_reserve >= 0
+    assert res.projected_annual_income == received + remaining
+
+
+@settings(max_examples=200, deadline=None, suppress_health_check=[HealthCheck.too_slow])
+@given(received=amounts, remaining=amounts, extra=amounts, year=years)
+def test_proyeccion_monotona_en_ingreso(
+    received: Decimal, remaining: Decimal, extra: Decimal, year: int
+):
+    """Más ingreso proyectado nunca reduce el impuesto proyectado."""
+    params = get_tax_params(year)
+    base = compute_projection(
+        params=params, income_received_so_far=received, remaining_income=remaining
+    )
+    more = compute_projection(
+        params=params, income_received_so_far=received, remaining_income=remaining + extra
+    )
+    assert more.annual.computed_tax >= base.annual.computed_tax

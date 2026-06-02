@@ -58,3 +58,16 @@ export interface SuspensionAdvice {
   recommendation: SuspensionRecommendation;
   notes: string[];
 }
+
+export interface ProjectionResult {
+  year: number;
+  income_received_so_far: string;
+  remaining_income: string;
+  projected_annual_income: string;
+  annual: AnnualTaxResult;
+  retentions_so_far: string;
+  payments_so_far: string;
+  projected_balance: string;
+  recommended_monthly_reserve: string;
+  notes: string[];
+}

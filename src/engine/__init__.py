@@ -20,6 +20,11 @@ from src.engine.obligations import (
     is_obligated_monthly,
     summarize_obligations,
 )
+from src.engine.projection import (
+    compute_projection,
+    project_annual_income,
+    project_future_retention,
+)
 from src.engine.retentions import compute_retention
 from src.engine.suspension import suspension_advice
 
@@ -36,4 +41,7 @@ __all__ = [
     "can_request_suspension",
     "summarize_obligations",
     "suspension_advice",
+    "project_annual_income",
+    "project_future_retention",
+    "compute_projection",
 ]

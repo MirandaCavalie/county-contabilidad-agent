@@ -17,6 +17,7 @@ from src.config.tax_params import get_tax_params, supported_years
 from src.engine.annual_tax import compute_annual_tax
 from src.engine.monthly_payment import compute_monthly_payment
 from src.engine.obligations import summarize_obligations
+from src.engine.projection import compute_projection
 from src.engine.retentions import compute_retention
 from src.engine.suspension import suspension_advice
 from src.models.income import AnnualIncome
@@ -24,6 +25,7 @@ from src.models.tax_result import (
     AnnualTaxResult,
     MonthlyPaymentResult,
     ObligationsResult,
+    ProjectionResult,
     RetentionResult,
     SuspensionAdvice,
 )
@@ -59,6 +61,17 @@ class SuspensionRequest(BaseModel):
     income_received_so_far: Decimal = Field(default=Decimal("0"), ge=0)
     retentions_so_far: Decimal = Field(default=Decimal("0"), ge=0)
     fifth_category_net: Decimal = Field(default=Decimal("0"), ge=0)
+
+
+class ProjectionRequest(BaseModel):
+    year: int
+    profile: TaxpayerProfile = TaxpayerProfile.ONLY_4TA
+    income_received_so_far: Decimal = Field(ge=0)
+    remaining_income: Decimal = Field(ge=0)
+    retentions_so_far: Decimal = Field(default=Decimal("0"), ge=0)
+    payments_on_account_so_far: Decimal = Field(default=Decimal("0"), ge=0)
+    fifth_category_net: Decimal = Field(default=Decimal("0"), ge=0)
+    months_remaining: int = Field(default=0, ge=0, le=12)
 
 
 class ChatRequest(BaseModel):
@@ -145,6 +158,20 @@ def create_app() -> FastAPI:
             income_received_so_far=payload.income_received_so_far,
             retentions_so_far=payload.retentions_so_far,
             fifth_category_net=payload.fifth_category_net,
+        )
+
+    @app.post("/api/v1/projection", response_model=ProjectionResult)
+    def projection(payload: ProjectionRequest) -> ProjectionResult:
+        params = _params_or_404(payload.year)
+        return compute_projection(
+            params=params,
+            profile=payload.profile,
+            income_received_so_far=payload.income_received_so_far,
+            remaining_income=payload.remaining_income,
+            retentions_so_far=payload.retentions_so_far,
+            payments_on_account_so_far=payload.payments_on_account_so_far,
+            fifth_category_net=payload.fifth_category_net,
+            months_remaining=payload.months_remaining,
         )
 
     @app.post("/api/v1/agent/chat", response_model=ChatResponse)

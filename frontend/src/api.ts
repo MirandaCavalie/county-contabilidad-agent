@@ -1,6 +1,11 @@
 // Cliente API. El frontend NO calcula impuestos: delega en el motor verificado.
 
-import type { AnnualTaxResult, Profile, SuspensionAdvice } from "./types";
+import type {
+  AnnualTaxResult,
+  Profile,
+  ProjectionResult,
+  SuspensionAdvice,
+} from "./types";
 
 async function postJSON<T>(path: string, body: unknown): Promise<T> {
   let res: Response;
@@ -52,6 +57,21 @@ export interface SuspensionInput {
 
 export function getSuspensionAdvice(input: SuspensionInput): Promise<SuspensionAdvice> {
   return postJSON<SuspensionAdvice>("/api/v1/suspension-advice", input);
+}
+
+export interface ProjectionInput {
+  year: number;
+  profile: Profile;
+  income_received_so_far: string;
+  remaining_income: string;
+  retentions_so_far?: string;
+  payments_on_account_so_far?: string;
+  fifth_category_net?: string;
+  months_remaining?: number;
+}
+
+export function getProjection(input: ProjectionInput): Promise<ProjectionResult> {
+  return postJSON<ProjectionResult>("/api/v1/projection", input);
 }
 
 export async function supportedYears(): Promise<number[]> {

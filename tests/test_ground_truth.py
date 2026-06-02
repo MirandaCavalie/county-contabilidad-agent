@@ -18,6 +18,7 @@ from src.config.tax_params import DeductibleExpenseType, get_tax_params
 from src.engine.annual_tax import compute_annual_tax
 from src.engine.monthly_payment import compute_monthly_payment
 from src.engine.obligations import summarize_obligations
+from src.engine.projection import compute_projection
 from src.engine.retentions import compute_retention
 from src.engine.suspension import suspension_advice
 from src.models.income import AnnualIncome, DeductibleExpense
@@ -210,6 +211,41 @@ def test_suspension(case: dict):
             want = expected_value
         else:
             want = _D(expected_value)
+        if got != want:
+            diffs.append(f"  {key}: esperado {want!r}, obtenido {got!r}")
+    assert not diffs, f"[{case['id']}] discrepancias:\n" + "\n".join(diffs)
+
+
+# --- Proyección "sin sorpresas" (F4) -------------------------------------
+
+_PROJ = _by_tipo("projection")
+
+
+@pytest.mark.parametrize("case", _PROJ, ids=_ids(_PROJ))
+def test_projection(case: dict):
+    params = get_tax_params(case["año_fiscal"])
+    inp = case["inputs"]
+    res = compute_projection(
+        params=params,
+        profile=TaxpayerProfile(inp["profile"]),
+        income_received_so_far=_D(inp["income_received_so_far"]),
+        remaining_income=_D(inp["remaining_income"]),
+        retentions_so_far=_D(inp.get("retentions_so_far", 0)),
+        payments_on_account_so_far=_D(inp.get("payments_on_account_so_far", 0)),
+        fifth_category_net=_D(inp.get("fifth_category_net", 0)),
+        months_remaining=int(inp.get("months_remaining", 0)),
+    )
+    exp = case["expected"]
+    actual = {
+        "projected_annual_income": res.projected_annual_income,
+        "impuesto_proyectado": res.annual.computed_tax,
+        "projected_balance": res.projected_balance,
+        "recommended_monthly_reserve": res.recommended_monthly_reserve,
+    }
+    diffs = []
+    for key, expected_value in exp.items():
+        got = actual[key]
+        want = _D(expected_value)
         if got != want:
             diffs.append(f"  {key}: esperado {want!r}, obtenido {got!r}")
     assert not diffs, f"[{case['id']}] discrepancias:\n" + "\n".join(diffs)

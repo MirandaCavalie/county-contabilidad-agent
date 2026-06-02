@@ -40,3 +40,16 @@
   anual transparente. *Razón*: mostrar el wedge end-to-end sobre la transparencia.
 - **Pendiente del MVP**: F2 obligaciones del mes (UI), F4 proyección
   (`project_annual` en el motor + UI), F5 calendario, e ingesta CSV/XML.
+
+- **D10. PR del wedge sin merge automático.** `feat/suspension-advisor` se subió y
+  se documentó el cuerpo del PR (`.github/PR_SUSPENSION_ADVISOR.md`) con checklist
+  de revisión honesto (ítems `[~]` para limitaciones). Queda abierto para revisión
+  humana (es el cálculo de mayor riesgo). No se mergea por cuenta propia.
+- **D11. F4 sobre rama apilada** (`feat/projection` sobre `feat/suspension-advisor`).
+  Se extrajo la primitiva de proyección a `engine/projection.py`, consumida por el
+  asesor (sin duplicar) y por F4. `compute_projection` reutiliza el motor anual →
+  invariante de consistencia (año completo == calculadora anual) blindado con test.
+  Pendiente: al mergear el wedge a `main`, rebasar `feat/projection` sobre `main`.
+- **D12. Limitación Q10 documentada**: la retención futura proyectada es una cota
+  superior (no distingue tipo de pagador ni S/1,500/recibo). Conservador para el
+  wedge; se comunica como estimado. Mejora futura: parámetro `share_retained`.
