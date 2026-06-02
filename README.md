@@ -88,16 +88,33 @@ se cachea (prompt caching) para abaratar la conversación.
 | Año | UIT | 7 UIT (DJ anual) | Umbral mensual 4ta | Suspensión 4ta |
 |-----|-----|------------------|--------------------|----------------|
 | 2026 | S/ 5,500 | S/ 38,500 | S/ 4,010 | S/ 48,125 |
-| 2025 | S/ 5,350 | S/ 37,450 | S/ 3,754 | S/ 45,063 |
+| 2025 | S/ 5,350 | S/ 37,450 | S/ 3,901 | S/ 46,813 |
 
 Agregar un año = agregar una entrada en `src/config/tax_params.py`. Nada se
-hardcodea en la lógica.
+hardcodea en la lógica. Ver el proceso paso a paso en
+`skills/contabilidad-peru-4ta/SKILL.md`.
 
 ## Fuentes legales
 
-UIT 2026: DS 301-2025-EF · UIT 2025: DS 260-2024-EF · Escala progresiva:
+UIT 2026: DS 301-2025-EF · UIT 2025: DS 260-2024-EF · Umbrales 2026:
+RS 000390-2025/SUNAT · Umbrales 2025: RS 000297-2024/SUNAT · Escala progresiva:
 Art. 53 LIR · Deducción 20%: Art. 45 LIR · 7 UIT y 3 UIT: Art. 46 LIR ·
-Retenciones: Art. 74 LIR · Pagos a cuenta: Art. 86 LIR.
+Retenciones: Art. 74 LIR · Pagos a cuenta: Art. 86 LIR · Redondeo:
+RS 025-2000/SUNAT.
+
+## Documentación de confiabilidad
+
+| Artefacto | Contenido |
+|-----------|-----------|
+| `research/normativa_cuarta_categoria.md` | Investigación con citas oficiales |
+| `research/reconciliacion.md` | Tabla código vs. normativa (discrepancias) |
+| `ground_truth/casos.yaml` | 51 casos verificados a mano (verdad absoluta) |
+| `skills/contabilidad-peru-4ta/SKILL.md` | Referencia congelada y proceso anual |
+| `RESEARCH_REPORT.md` | Resumen ejecutivo |
+| `OPEN_QUESTIONS.md` | Preguntas abiertas sin fuente confirmada |
+
+> Cualquier cambio al motor debe re-validarse contra `ground_truth/casos.yaml`
+> (`python -m pytest tests/test_ground_truth.py`) antes de hacer merge.
 
 ## Aviso
 
