@@ -10,6 +10,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from src.config.tax_params import get_tax_params, supported_years
@@ -80,6 +81,18 @@ def create_app() -> FastAPI:
         title="ContaAgente",
         version="0.1.0",
         description="Cálculo del Impuesto a la Renta de Cuarta Categoría (Perú).",
+    )
+
+    # CORS para el frontend de desarrollo (Vite). En producción se restringe al
+    # dominio real. No habilita credenciales: la API es stateless y sin cookies.
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[
+            "http://localhost:5173",
+            "http://127.0.0.1:5173",
+        ],
+        allow_methods=["GET", "POST"],
+        allow_headers=["*"],
     )
 
     @app.get("/health")
