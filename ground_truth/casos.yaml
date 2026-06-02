@@ -1156,3 +1156,51 @@
     Califica: 20,000 ≤ 48,125. Impuesto 0. Ya percibió todo (20,000) → retención
     futura 0 → suspender no aporta ahorro (EVALUAR). Pero hay 1,600 de saldo a
     favor que reclamar en la DJ anual.
+
+- id: suspension_2026_08_borde_umbral_exacto
+  tipo: suspension
+  descripcion: "Proyección EXACTAMENTE en el umbral (48,125): califica, impuesto 0."
+  año_fiscal: 2026
+  inputs:
+    profile: only_4ta
+    projected_annual_income: 48125
+    income_received_so_far: 0
+    retentions_so_far: 0
+  expected:
+    qualifies: true
+    estimated_annual_tax: 0.00
+    projected_future_retention: 3850.00
+    projected_total_retention: 3850.00
+    projected_saldo_a_favor: 3850.00
+    already_overpaid: 0.00
+    cash_savings_by_suspending: 3850.00
+    recommendation: suspender
+  fuente: "RS 000390-2025/SUNAT (umbral 48,125 = 8.75 UIT); Art. 45/46/53 LIR."
+  verificacion_manual: |
+    Borde inclusivo: 48,125 ≤ 48,125 → califica. Impuesto: ded20 9,625 →
+    neta 38,500 = 7 UIT → imponible 0 → impuesto 0. Toda la retención futura
+    (48,125×8% = 3,850) sería saldo a favor. SUSPENDER.
+
+- id: suspension_2026_09_borde_umbral_mas_uno
+  tipo: suspension
+  descripcion: "Un sol sobre el umbral (48,126): NO califica (corte de calificación)."
+  año_fiscal: 2026
+  inputs:
+    profile: only_4ta
+    projected_annual_income: 48126
+    income_received_so_far: 0
+    retentions_so_far: 0
+  expected:
+    qualifies: false
+    estimated_annual_tax: 0.06
+    projected_future_retention: 3850.08
+    projected_total_retention: 3850.08
+    projected_saldo_a_favor: 3850.02
+    already_overpaid: 0.00
+    cash_savings_by_suspending: 3850.02
+    recommendation: no_califica
+  fuente: "RS 000390-2025/SUNAT (umbral 48,125); Art. 53 LIR."
+  verificacion_manual: |
+    48,126 > 48,125 → NO califica. Impuesto: ded20 9,625.20 → neta 38,500.80 →
+    imponible 0.80 → 0.80×8% = 0.064 → 0.06. (El asesor informa, pero no puede
+    recomendar suspender porque supera el umbral por S/ 1.)
