@@ -10,6 +10,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from src.config.tax_params import get_tax_params, supported_years
@@ -17,12 +18,14 @@ from src.engine.annual_tax import compute_annual_tax
 from src.engine.monthly_payment import compute_monthly_payment
 from src.engine.obligations import summarize_obligations
 from src.engine.retentions import compute_retention
+from src.engine.suspension import suspension_advice
 from src.models.income import AnnualIncome
 from src.models.tax_result import (
     AnnualTaxResult,
     MonthlyPaymentResult,
     ObligationsResult,
     RetentionResult,
+    SuspensionAdvice,
 )
 from src.models.taxpayer import TaxpayerProfile
 
@@ -49,6 +52,15 @@ class ObligationsRequest(BaseModel):
     profile: TaxpayerProfile = TaxpayerProfile.ONLY_4TA
 
 
+class SuspensionRequest(BaseModel):
+    year: int
+    profile: TaxpayerProfile = TaxpayerProfile.ONLY_4TA
+    projected_annual_income: Decimal = Field(ge=0)
+    income_received_so_far: Decimal = Field(default=Decimal("0"), ge=0)
+    retentions_so_far: Decimal = Field(default=Decimal("0"), ge=0)
+    fifth_category_net: Decimal = Field(default=Decimal("0"), ge=0)
+
+
 class ChatRequest(BaseModel):
     message: str
 
@@ -69,6 +81,18 @@ def create_app() -> FastAPI:
         title="ContaAgente",
         version="0.1.0",
         description="Cálculo del Impuesto a la Renta de Cuarta Categoría (Perú).",
+    )
+
+    # CORS para el frontend de desarrollo (Vite). En producción se restringe al
+    # dominio real. No habilita credenciales: la API es stateless y sin cookies.
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[
+            "http://localhost:5173",
+            "http://127.0.0.1:5173",
+        ],
+        allow_methods=["GET", "POST"],
+        allow_headers=["*"],
     )
 
     @app.get("/health")
@@ -109,6 +133,18 @@ def create_app() -> FastAPI:
             annual_gross=payload.annual_gross,
             profile=payload.profile,
             params=params,
+        )
+
+    @app.post("/api/v1/suspension-advice", response_model=SuspensionAdvice)
+    def suspension(payload: SuspensionRequest) -> SuspensionAdvice:
+        params = _params_or_404(payload.year)
+        return suspension_advice(
+            params=params,
+            profile=payload.profile,
+            projected_annual_income=payload.projected_annual_income,
+            income_received_so_far=payload.income_received_so_far,
+            retentions_so_far=payload.retentions_so_far,
+            fifth_category_net=payload.fifth_category_net,
         )
 
     @app.post("/api/v1/agent/chat", response_model=ChatResponse)

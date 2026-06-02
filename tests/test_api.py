@@ -58,6 +58,25 @@ def test_obligations_endpoint():
     assert body["can_request_suspension"] is False
 
 
+def test_suspension_advice_endpoint_recommends_suspending():
+    r = client.post(
+        "/api/v1/suspension-advice",
+        json={
+            "year": 2026,
+            "profile": "only_4ta",
+            "projected_annual_income": "36000",
+            "income_received_so_far": "18000",
+            "retentions_so_far": "1440",
+        },
+    )
+    assert r.status_code == 200
+    body = r.json()
+    assert body["qualifies"] is True
+    assert body["recommendation"] == "suspender"
+    assert Decimal(str(body["estimated_annual_tax"])) == Decimal("0.00")
+    assert Decimal(str(body["cash_savings_by_suspending"])) == Decimal("1440.00")
+
+
 def test_unsupported_year_returns_404():
     r = client.post("/api/v1/annual-tax", json={"year": 1999, "gross_33a": "60000"})
     assert r.status_code == 404

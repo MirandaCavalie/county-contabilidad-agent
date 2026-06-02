@@ -14,7 +14,10 @@ from hypothesis import strategies as st
 
 from src.config.tax_params import get_tax_params
 from src.engine.annual_tax import compute_annual_tax, progressive_tax
+from src.engine.suspension import suspension_advice
 from src.models.income import AnnualIncome
+from src.models.tax_result import SuspensionRecommendation
+from src.models.taxpayer import TaxpayerProfile
 
 YEARS = (2025, 2026)
 
@@ -113,3 +116,48 @@ def test_anual_monotonia_en_ingresos(g1: Decimal, extra: Decimal, year: int):
     base = compute_annual_tax(AnnualIncome(year=year, gross_33a=g1))
     more = compute_annual_tax(AnnualIncome(year=year, gross_33a=g1 + extra))
     assert more.computed_tax >= base.computed_tax
+
+
+# --- Asesor de suspensión -------------------------------------------------
+
+profiles = st.sampled_from(list(TaxpayerProfile))
+
+
+@settings(max_examples=300, deadline=None, suppress_health_check=[HealthCheck.too_slow])
+@given(
+    projected=amounts,
+    received=amounts,
+    retentions=amounts,
+    profile=profiles,
+    year=years,
+)
+def test_suspension_invariantes(
+    projected: Decimal,
+    received: Decimal,
+    retentions: Decimal,
+    profile: TaxpayerProfile,
+    year: int,
+):
+    res = suspension_advice(
+        params=get_tax_params(year),
+        profile=profile,
+        projected_annual_income=projected,
+        income_received_so_far=received,
+        retentions_so_far=retentions,
+    )
+    # Ningún monto del asesor es negativo.
+    assert res.estimated_annual_tax >= 0
+    assert res.projected_future_retention >= 0
+    assert res.projected_total_retention >= 0
+    assert res.projected_saldo_a_favor >= 0
+    assert res.already_overpaid >= 0
+    assert res.cash_savings_by_suspending >= 0
+    # La retención total es exactamente sufrida + futura.
+    assert res.projected_total_retention == res.retentions_so_far + res.projected_future_retention
+    # Coherencia de la recomendación con la calificación.
+    if not res.qualifies:
+        assert res.recommendation == SuspensionRecommendation.NO_CALIFICA
+    else:
+        assert res.recommendation != SuspensionRecommendation.NO_CALIFICA
+    # El ahorro por suspender nunca supera la retención futura evitable.
+    assert res.cash_savings_by_suspending <= res.projected_future_retention

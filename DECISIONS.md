@@ -26,3 +26,17 @@
 - **D7. No-goals del MVP** explícitos (emitir/declarar, credenciales, cuentas/DB,
   extensión, pagos, renta de fuente extranjera, otras categorías). *Razón*:
   realismo de alcance para un proyecto de una persona.
+
+## 2026-06 — Etapa 2: ejecución del MVP (aprobada)
+
+- **D8. Empezar por el motor del asesor de suspensión** (el wedge), por decisión
+  del usuario. Entregado: `suspension_advice()` en `src/engine/suspension.py` con
+  7 casos en el ground truth, tests de propiedad, y endpoint
+  `POST /api/v1/suspension-advice`. Construido con calculadora independiente; motor
+  y ground truth coinciden.
+- **D9. Frontend Vite+React+TS de solo presentación**, con proxy `/api` al backend
+  en desarrollo (evita CORS en dev; CORS restringido para servir por separado).
+  Entregadas las 2 pantallas de mayor valor: asesor de suspensión y calculadora
+  anual transparente. *Razón*: mostrar el wedge end-to-end sobre la transparencia.
+- **Pendiente del MVP**: F2 obligaciones del mes (UI), F4 proyección
+  (`project_annual` en el motor + UI), F5 calendario, e ingesta CSV/XML.

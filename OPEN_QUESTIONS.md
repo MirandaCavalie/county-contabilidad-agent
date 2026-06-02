@@ -90,3 +90,22 @@
   debe definirse con precisión (supuestos de proyección de ingresos restantes,
   retenciones ya sufridas) y verificarse con casos en el ground truth antes de
   exponerse. No se promete devolución automática.
+
+### Q10. La proyección de retención futura no distingue el tipo de pagador
+- **Hecho**: `suspension_advice` estima la retención futura como 8% sobre TODO el
+  ingreso que falta percibir. En la realidad (Art. 74 LIR) solo retienen los
+  **agentes de retención** (empresas / personas con negocio del Régimen General o
+  MYPE), y solo cuando el recibo **supera S/ 1,500**; una **persona natural sin
+  negocio NO retiene**. Tampoco se descuentan recibos individuales ≤ S/ 1,500.
+- **Consecuencia**: la retención futura proyectada es una **cota superior**. Para
+  un freelancer que factura a personas naturales, la retención real puede ser
+  menor (incluso 0), por lo que el "ahorro por suspender" estaría sobreestimado.
+- **Por qué es conservador para el wedge**: sobreestimar la retención hace que el
+  asesor sea más propenso a decir "suspende"; eso favorece el flujo de caja del
+  usuario, pero **no** afecta su impuesto anual ni lo expone a sub-pagar (el
+  impuesto se calcula aparte con el motor verificado). Aun así, debe **comunicarse
+  como estimado** y, idealmente, permitir indicar qué parte del ingreso futuro
+  proviene de clientes que retienen.
+- **Propuesta**: en una iteración, parametrizar `share_retained` (proporción del
+  ingreso futuro sujeta a retención) y/o ingerir recibos para aplicar la regla de
+  S/ 1,500 por recibo. Por ahora se documenta y la UI lo enmarca como estimado.

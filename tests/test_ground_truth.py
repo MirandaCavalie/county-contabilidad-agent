@@ -19,6 +19,7 @@ from src.engine.annual_tax import compute_annual_tax
 from src.engine.monthly_payment import compute_monthly_payment
 from src.engine.obligations import summarize_obligations
 from src.engine.retentions import compute_retention
+from src.engine.suspension import suspension_advice
 from src.models.income import AnnualIncome, DeductibleExpense
 from src.models.taxpayer import TaxpayerProfile
 
@@ -172,3 +173,43 @@ def test_obligaciones(case: dict):
     assert res.must_declare_monthly is exp["must_declare_monthly"], f"{case['id']} mensual"
     assert res.must_declare_annual is exp["must_declare_annual"], f"{case['id']} anual"
     assert res.can_request_suspension is exp["can_request_suspension"], f"{case['id']} susp"
+
+
+# --- Asesor de suspensión de retenciones ---------------------------------
+
+_SUSP = _by_tipo("suspension")
+
+
+@pytest.mark.parametrize("case", _SUSP, ids=_ids(_SUSP))
+def test_suspension(case: dict):
+    params = get_tax_params(case["año_fiscal"])
+    inp = case["inputs"]
+    res = suspension_advice(
+        params=params,
+        profile=TaxpayerProfile(inp["profile"]),
+        projected_annual_income=_D(inp["projected_annual_income"]),
+        income_received_so_far=_D(inp.get("income_received_so_far", 0)),
+        retentions_so_far=_D(inp.get("retentions_so_far", 0)),
+        fifth_category_net=_D(inp.get("fifth_category_net", 0)),
+    )
+    exp = case["expected"]
+    actual = {
+        "qualifies": res.qualifies,
+        "estimated_annual_tax": res.estimated_annual_tax,
+        "projected_future_retention": res.projected_future_retention,
+        "projected_total_retention": res.projected_total_retention,
+        "projected_saldo_a_favor": res.projected_saldo_a_favor,
+        "already_overpaid": res.already_overpaid,
+        "cash_savings_by_suspending": res.cash_savings_by_suspending,
+        "recommendation": res.recommendation.value,
+    }
+    diffs = []
+    for key, expected_value in exp.items():
+        got = actual[key]
+        if isinstance(expected_value, bool) or isinstance(expected_value, str):
+            want = expected_value
+        else:
+            want = _D(expected_value)
+        if got != want:
+            diffs.append(f"  {key}: esperado {want!r}, obtenido {got!r}")
+    assert not diffs, f"[{case['id']}] discrepancias:\n" + "\n".join(diffs)
