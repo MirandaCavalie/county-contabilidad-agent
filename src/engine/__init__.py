@@ -21,6 +21,7 @@ from src.engine.obligations import (
     summarize_obligations,
 )
 from src.engine.retentions import compute_retention
+from src.engine.suspension import suspension_advice
 
 __all__ = [
     "apply_20_percent_deduction",
@@ -34,4 +35,5 @@ __all__ = [
     "is_obligated_annual",
     "can_request_suspension",
     "summarize_obligations",
+    "suspension_advice",
 ]

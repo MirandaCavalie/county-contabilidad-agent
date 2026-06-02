@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from decimal import Decimal
+from enum import Enum
 
 from pydantic import BaseModel, Field
 
@@ -94,4 +95,50 @@ class ObligationsResult(BaseModel):
     annual_threshold: Decimal
     can_request_suspension: bool
     suspension_threshold: Decimal
+    notes: list[str]
+
+
+class SuspensionRecommendation(str, Enum):
+    """Recomendación del asesor de suspensión de retenciones."""
+
+    SUSPENDER = "suspender"          # califica y hoy estaría pagando de más
+    EVALUAR = "evaluar"              # califica, pero la retención no excede el impuesto
+    NO_CALIFICA = "no_califica"      # proyección anual supera el umbral
+
+
+class SuspensionAdvice(BaseModel):
+    """Asesoría de suspensión de retenciones de 4ta (FV 1609).
+
+    Es una ESTIMACIÓN orientativa, no la liquidación oficial. Todos los montos
+    salen del motor verificado; las proyecciones de retención futura asumen una
+    retención del 8% sobre lo que falta percibir en el año (cota superior).
+    """
+
+    year: int
+    qualifies: bool = Field(description="Proyección anual <= umbral del perfil.")
+    suspension_threshold: Decimal
+    projected_annual_income: Decimal
+
+    estimated_annual_tax: Decimal = Field(
+        description="Impuesto anual estimado con la proyección de ingresos."
+    )
+    retentions_so_far: Decimal = Field(description="Retenciones ya sufridas en el año.")
+    projected_future_retention: Decimal = Field(
+        description="Retención estimada de aquí a fin de año si NO suspende (8% de lo que falta percibir)."
+    )
+    projected_total_retention: Decimal = Field(
+        description="Retenciones del año completas si no suspende (sufridas + futuras)."
+    )
+
+    projected_saldo_a_favor: Decimal = Field(
+        description="Saldo a favor estimado al cierre si no hace nada (retención total - impuesto)."
+    )
+    already_overpaid: Decimal = Field(
+        description="Saldo a favor ya acumulado a la fecha (retenciones sufridas - impuesto estimado)."
+    )
+    cash_savings_by_suspending: Decimal = Field(
+        description="Caja que dejaría de inmovilizar si suspende ahora (retención futura que sería exceso)."
+    )
+
+    recommendation: SuspensionRecommendation
     notes: list[str]

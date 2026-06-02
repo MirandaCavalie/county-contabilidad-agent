@@ -20,7 +20,8 @@
 #   2026  UIT 5,500 | 7UIT 38,500 | 24UIT 132,000 | 3UIT 16,500
 #         tramos: 5UIT 27,500 | 20UIT 110,000 | 35UIT 192,500 | 45UIT 247,500
 #
-# Tipos de caso (campo `tipo`): anual | retencion | pago_cuenta | obligaciones
+# Tipos de caso (campo `tipo`): anual | retencion | pago_cuenta | obligaciones |
+#                               suspension
 # =============================================================================
 
 # -----------------------------------------------------------------------------
@@ -965,3 +966,193 @@
   verificacion_manual: |
     Mensual: 3,208 > 3,208? No. Anual: 40,000 > 38,500 → obligado.
     Suspensión: 38,500 ≤ 38,500 → procede.
+
+# -----------------------------------------------------------------------------
+# L. ASESOR DE SUSPENSIÓN DE RETENCIONES (FV 1609) — el "wedge"
+# -----------------------------------------------------------------------------
+# Insight clave: para el caso puro (solo 4ta o director), el umbral de suspensión
+# está fijado de modo que quien CALIFICA tiene impuesto anual ~0, así que toda
+# retención que le hagan es saldo a favor. Por eso el asesor recomienda suspender.
+#
+# Modelo de retención futura (estimación): 8% sobre lo que falta percibir
+# (proyección − ya percibido). Ahorro por suspender = parte de la retención
+# futura que excede el impuesto aún no cubierto. Nunca promete devolución
+# automática (la solicita el contribuyente en SOL: FV 1609 / FV 1649).
+
+- id: suspension_2026_01_califica_ahorra
+  tipo: suspension
+  descripcion: "Solo 4ta, proyección bajo el umbral, a mitad de año: debe suspender."
+  año_fiscal: 2026
+  inputs:
+    profile: only_4ta
+    projected_annual_income: 36000
+    income_received_so_far: 18000
+    retentions_so_far: 1440
+  expected:
+    qualifies: true
+    estimated_annual_tax: 0.00
+    projected_future_retention: 1440.00
+    projected_total_retention: 2880.00
+    projected_saldo_a_favor: 2880.00
+    already_overpaid: 1440.00
+    cash_savings_by_suspending: 1440.00
+    recommendation: suspender
+  fuente: "RS 000390-2025/SUNAT (umbral 48,125); Art. 45/46/53/74 LIR."
+  verificacion_manual: |
+    Califica: 36,000 ≤ 48,125. Impuesto anual estimado: 36,000 → ded20 7,200 →
+    neta 28,800 → 28,800 − 38,500 < 0 → imponible 0 → impuesto 0.
+    Falta percibir 36,000 − 18,000 = 18,000; retención futura 18,000×8% = 1,440.
+    Retención total año = 1,440 (ya) + 1,440 (futura) = 2,880. Impuesto 0 →
+    saldo a favor proyectado 2,880; ya pagado de más 1,440. Suspender evita la
+    retención futura completa (1,440), pues el impuesto ya está cubierto. SUSPENDER.
+
+- id: suspension_2026_02_no_califica
+  tipo: suspension
+  descripcion: "Solo 4ta, proyección sobre el umbral: no califica."
+  año_fiscal: 2026
+  inputs:
+    profile: only_4ta
+    projected_annual_income: 60000
+    income_received_so_far: 30000
+    retentions_so_far: 2400
+  expected:
+    qualifies: false
+    estimated_annual_tax: 760.00
+    projected_future_retention: 2400.00
+    projected_total_retention: 4800.00
+    projected_saldo_a_favor: 4040.00
+    already_overpaid: 1640.00
+    cash_savings_by_suspending: 2400.00
+    recommendation: no_califica
+  fuente: "RS 000390-2025/SUNAT (umbral 48,125); Art. 53 LIR."
+  verificacion_manual: |
+    No califica: 60,000 > 48,125. Impuesto: 60,000 → ded20 12,000 → neta 48,000
+    → imponible 48,000 − 38,500 = 9,500 → 9,500×8% = 760.
+    (Aun así proyecta saldo a favor: retención total 4,800 > impuesto 760 = 4,040.
+    El asesor informa, pero no puede suspender porque supera el umbral.)
+
+- id: suspension_2026_03_cuarta_quinta_con_impuesto
+  tipo: suspension
+  descripcion: "4ta+5ta: califica en 4ta y aun así hay algo de impuesto por la 5ta."
+  año_fiscal: 2026
+  inputs:
+    profile: 4ta_5ta
+    projected_annual_income: 30000
+    income_received_so_far: 15000
+    retentions_so_far: 1200
+    fifth_category_net: 20000
+  expected:
+    qualifies: true
+    estimated_annual_tax: 440.00
+    projected_future_retention: 1200.00
+    projected_total_retention: 2400.00
+    projected_saldo_a_favor: 1960.00
+    already_overpaid: 760.00
+    cash_savings_by_suspending: 1200.00
+    recommendation: suspender
+  fuente: "RS 000390-2025/SUNAT (umbral b 38,500); Art. 53 LIR."
+  verificacion_manual: |
+    Califica (perfil b): 30,000 ≤ 38,500. Impuesto: 4ta 30,000 → ded20 6,000 →
+    neta 24,000; + 5ta 20,000 = RNT 44,000; imponible 44,000 − 38,500 = 5,500 →
+    5,500×8% = 440. Falta percibir 15,000 → retención futura 1,200.
+    Total retención 2,400; saldo a favor proyectado 2,400 − 440 = 1,960.
+    Impuesto aún no cubierto = 440 − 1,200(ya) < 0 → 0; ahorro = retención futura
+    completa 1,200. SUSPENDER.
+
+- id: suspension_2026_04_director_borde
+  tipo: suspension
+  descripcion: "Director (33b) justo en el umbral (38,500): califica, impuesto ~0."
+  año_fiscal: 2026
+  inputs:
+    profile: director
+    projected_annual_income: 38500
+    income_received_so_far: 19250
+    retentions_so_far: 1540
+  expected:
+    qualifies: true
+    estimated_annual_tax: 0.00
+    projected_future_retention: 1540.00
+    projected_total_retention: 3080.00
+    projected_saldo_a_favor: 3080.00
+    already_overpaid: 1540.00
+    cash_savings_by_suspending: 1540.00
+    recommendation: suspender
+  fuente: "RS 000390-2025/SUNAT (umbral b 38,500 = 7 UIT); Art. 33b/46/74 LIR."
+  verificacion_manual: |
+    Director: sin deducción del 20%. Califica: 38,500 ≤ 38,500 (borde inclusivo).
+    Neta 38,500 = 7 UIT → imponible 0 → impuesto 0. Falta percibir 19,250 →
+    retención futura 1,540. Todo lo retenido es saldo a favor. SUSPENDER.
+
+- id: suspension_2025_05_borde_umbral_ingreso_completo
+  tipo: suspension
+  descripcion: "2025 solo 4ta, justo en el umbral y con todo el ingreso percibido."
+  año_fiscal: 2025
+  inputs:
+    profile: only_4ta
+    projected_annual_income: 46813
+    income_received_so_far: 46813
+    retentions_so_far: 3745.04
+  expected:
+    qualifies: true
+    estimated_annual_tax: 0.03
+    projected_future_retention: 0.00
+    projected_total_retention: 3745.04
+    projected_saldo_a_favor: 3745.01
+    already_overpaid: 3745.01
+    cash_savings_by_suspending: 0.00
+    recommendation: evaluar
+  fuente: "RS 000297-2024/SUNAT (umbral 46,813 = 8.75 UIT); Art. 45/46/53 LIR."
+  verificacion_manual: |
+    Califica: 46,813 ≤ 46,813. Impuesto: 46,813 → ded20 9,362.60 → neta 37,450.40
+    → imponible 37,450.40 − 37,450 = 0.40 → 0.40×8% = 0.032 → 0.03 (el umbral se
+    redondea de 46,812.5, deja un residuo mínimo). Ya percibió todo: retención
+    futura 0 → no hay ahorro por suspender (EVALUAR), pero saldo a favor
+    3,745.04 − 0.03 = 3,745.01 que puede reclamar.
+
+- id: suspension_2026_06_inicio_de_año
+  tipo: suspension
+  descripcion: "Solo 4ta, a inicio de año (nada percibido): máximo ahorro por suspender."
+  año_fiscal: 2026
+  inputs:
+    profile: only_4ta
+    projected_annual_income: 40000
+    income_received_so_far: 0
+    retentions_so_far: 0
+  expected:
+    qualifies: true
+    estimated_annual_tax: 0.00
+    projected_future_retention: 3200.00
+    projected_total_retention: 3200.00
+    projected_saldo_a_favor: 3200.00
+    already_overpaid: 0.00
+    cash_savings_by_suspending: 3200.00
+    recommendation: suspender
+  fuente: "RS 000390-2025/SUNAT (umbral 48,125); Art. 45/46/53 LIR."
+  verificacion_manual: |
+    Califica: 40,000 ≤ 48,125. Impuesto 0 (neta 32,000 < 38,500). Nada percibido →
+    retención futura 40,000×8% = 3,200, toda evitable. Suspender desde ahora ahorra
+    inmovilizar 3,200 todo el año. SUSPENDER.
+
+- id: suspension_2026_07_ingreso_completo_sin_ahorro
+  tipo: suspension
+  descripcion: "Califica pero ya percibió todo: sin ahorro futuro, foco en saldo a favor."
+  año_fiscal: 2026
+  inputs:
+    profile: only_4ta
+    projected_annual_income: 20000
+    income_received_so_far: 20000
+    retentions_so_far: 1600
+  expected:
+    qualifies: true
+    estimated_annual_tax: 0.00
+    projected_future_retention: 0.00
+    projected_total_retention: 1600.00
+    projected_saldo_a_favor: 1600.00
+    already_overpaid: 1600.00
+    cash_savings_by_suspending: 0.00
+    recommendation: evaluar
+  fuente: "RS 000390-2025/SUNAT (umbral 48,125); Art. 87 LIR (saldo a favor)."
+  verificacion_manual: |
+    Califica: 20,000 ≤ 48,125. Impuesto 0. Ya percibió todo (20,000) → retención
+    futura 0 → suspender no aporta ahorro (EVALUAR). Pero hay 1,600 de saldo a
+    favor que reclamar en la DJ anual.

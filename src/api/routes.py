@@ -17,12 +17,14 @@ from src.engine.annual_tax import compute_annual_tax
 from src.engine.monthly_payment import compute_monthly_payment
 from src.engine.obligations import summarize_obligations
 from src.engine.retentions import compute_retention
+from src.engine.suspension import suspension_advice
 from src.models.income import AnnualIncome
 from src.models.tax_result import (
     AnnualTaxResult,
     MonthlyPaymentResult,
     ObligationsResult,
     RetentionResult,
+    SuspensionAdvice,
 )
 from src.models.taxpayer import TaxpayerProfile
 
@@ -47,6 +49,15 @@ class ObligationsRequest(BaseModel):
     projected_annual_income: Decimal = Field(ge=0)
     annual_gross: Decimal = Field(ge=0)
     profile: TaxpayerProfile = TaxpayerProfile.ONLY_4TA
+
+
+class SuspensionRequest(BaseModel):
+    year: int
+    profile: TaxpayerProfile = TaxpayerProfile.ONLY_4TA
+    projected_annual_income: Decimal = Field(ge=0)
+    income_received_so_far: Decimal = Field(default=Decimal("0"), ge=0)
+    retentions_so_far: Decimal = Field(default=Decimal("0"), ge=0)
+    fifth_category_net: Decimal = Field(default=Decimal("0"), ge=0)
 
 
 class ChatRequest(BaseModel):
@@ -109,6 +120,18 @@ def create_app() -> FastAPI:
             annual_gross=payload.annual_gross,
             profile=payload.profile,
             params=params,
+        )
+
+    @app.post("/api/v1/suspension-advice", response_model=SuspensionAdvice)
+    def suspension(payload: SuspensionRequest) -> SuspensionAdvice:
+        params = _params_or_404(payload.year)
+        return suspension_advice(
+            params=params,
+            profile=payload.profile,
+            projected_annual_income=payload.projected_annual_income,
+            income_received_so_far=payload.income_received_so_far,
+            retentions_so_far=payload.retentions_so_far,
+            fifth_category_net=payload.fifth_category_net,
         )
 
     @app.post("/api/v1/agent/chat", response_model=ChatResponse)
