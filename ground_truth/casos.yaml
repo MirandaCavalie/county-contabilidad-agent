@@ -1,0 +1,967 @@
+# =============================================================================
+# GROUND TRUTH — Impuesto a la Renta de Cuarta Categoría (Perú)
+# =============================================================================
+# Dataset de casos verificados a mano contra la normativa (ver
+# research/normativa_cuarta_categoria.md). Es la VERDAD ABSOLUTA, independiente
+# de la implementación: si un caso no pasa, se investiga el motor o el cálculo
+# manual; NO se ajusta el expected para que pase (salvo prueba con fuente de que
+# el cálculo manual estaba mal).
+#
+# Convención de redondeo: céntimos (2 decimales) HALF_UP, igual que src/money.py.
+# SUNAT redondea la deuda final a soles enteros (RS 025-2000); ver el caso
+# oficial reproducido en tests/test_sunat_caso_practico_2024.py y la discrepancia
+# en research/reconciliacion.md (§D-2). Los casos de abajo usan inputs que
+# producen montos limpios para evitar ambigüedad de redondeo, salvo donde se
+# indique.
+#
+# Parámetros usados (verificados con fuente oficial):
+#   2025  UIT 5,350 | 7UIT 37,450 | 24UIT 128,400 | 3UIT 16,050
+#         tramos: 5UIT 26,750 | 20UIT 107,000 | 35UIT 187,250 | 45UIT 240,750
+#   2026  UIT 5,500 | 7UIT 38,500 | 24UIT 132,000 | 3UIT 16,500
+#         tramos: 5UIT 27,500 | 20UIT 110,000 | 35UIT 192,500 | 45UIT 247,500
+#
+# Tipos de caso (campo `tipo`): anual | retencion | pago_cuenta | obligaciones
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# A. CÁLCULO ANUAL — BÁSICOS
+# -----------------------------------------------------------------------------
+- id: anual_2025_01_bajo_exonerado
+  tipo: anual
+  descripcion: "Ingreso bajo 2025; tras deducciones no hay impuesto ni obligación anual."
+  año_fiscal: 2025
+  inputs: {gross_33a: 35000}
+  expected:
+    deduccion_20: 7000.00
+    deduccion_20_capped: false
+    renta_neta_4ta: 28000.00
+    net_work_income: 28000.00
+    deduccion_7uit: 37450.00
+    deduccion_3uit: 0.00
+    renta_neta_imponible: 0.00
+    impuesto_calculado: 0.00
+    saldo: 0.00
+    obligado_dj_anual: false
+  fuente: "Art. 45, 46, 53 LIR. Cálculo manual."
+  verificacion_manual: |
+    Bruto 33a 35,000. Ded 20% = 35,000×0.20 = 7,000 (no topa, < 24UIT).
+    Renta neta 4ta = 35,000 − 7,000 = 28,000. RNT = 28,000.
+    28,000 − 7UIT(37,450) = negativo → Renta Neta Imponible = 0 → Impuesto 0.
+    Obligado anual: 35,000 > 37,450? No.
+
+- id: anual_2025_02_ejemplo_sunat
+  tipo: anual
+  descripcion: "Diseñador S/60,000 en 2025, sin gastos (ejemplo tipo cartilla SUNAT)."
+  año_fiscal: 2025
+  inputs: {gross_33a: 60000}
+  expected:
+    deduccion_20: 12000.00
+    deduccion_20_capped: false
+    renta_neta_4ta: 48000.00
+    net_work_income: 48000.00
+    deduccion_7uit: 37450.00
+    deduccion_3uit: 0.00
+    renta_neta_imponible: 10550.00
+    impuesto_calculado: 844.00
+    saldo: 844.00
+    obligado_dj_anual: true
+  fuente: "Cartilla SUNAT (procedimiento 7 pasos). Art. 45, 46, 53 LIR."
+  verificacion_manual: |
+    Bruto 60,000. Ded 20% = 12,000. Neta 4ta = 48,000 = RNT.
+    48,000 − 37,450 = 10,550 (Renta Neta Imponible).
+    Tramo 1 (hasta 26,750 @8%): 10,550×0.08 = 844.00.
+    Saldo 844.00 (sin créditos). Obligado: 60,000 > 37,450 → sí.
+
+- id: anual_2026_01_bajo_exonerado
+  tipo: anual
+  descripcion: "Ingreso bajo 2026; sin impuesto. (Caso 1 del spec.)"
+  año_fiscal: 2026
+  inputs: {gross_33a: 35000}
+  expected:
+    deduccion_20: 7000.00
+    deduccion_20_capped: false
+    renta_neta_4ta: 28000.00
+    net_work_income: 28000.00
+    deduccion_7uit: 38500.00
+    deduccion_3uit: 0.00
+    renta_neta_imponible: 0.00
+    impuesto_calculado: 0.00
+    saldo: 0.00
+    obligado_dj_anual: false
+  fuente: "Caso obligatorio 1 del spec. Art. 45, 46 LIR."
+  verificacion_manual: |
+    Ded 20% = 7,000. Neta 28,000. 28,000 − 38,500 < 0 → imponible 0 → impuesto 0.
+    Obligado: 35,000 > 38,500? No.
+
+- id: anual_2026_02_medio
+  tipo: anual
+  descripcion: "Ingreso medio 2026, un solo tramo adicional."
+  año_fiscal: 2026
+  inputs: {gross_33b: 80000}
+  expected:
+    deduccion_20: 0.00
+    deduccion_20_capped: false
+    renta_neta_4ta: 80000.00
+    net_work_income: 80000.00
+    deduccion_7uit: 38500.00
+    deduccion_3uit: 0.00
+    renta_neta_imponible: 41500.00
+    impuesto_calculado: 4160.00
+    saldo: 4160.00
+    obligado_dj_anual: true
+  fuente: "Caso obligatorio 5 del spec (director 33b). Art. 33b, 53 LIR."
+  verificacion_manual: |
+    33b (director) NO tiene deducción del 20%. Neta = 80,000 = RNT.
+    80,000 − 38,500 = 41,500. Tramo1 27,500×0.08=2,200; resto (41,500−27,500)=
+    14,000×0.14=1,960. Total 4,160.00.
+
+# -----------------------------------------------------------------------------
+# B. EJEMPLO OFICIAL SUNAT (multi-tramo) y TOPE 24 UIT
+# -----------------------------------------------------------------------------
+- id: anual_2026_03_tres_tramos
+  tipo: anual
+  descripcion: "S/200,000 (33a) 2026: cruza tres tramos. (Caso 3 del spec.)"
+  año_fiscal: 2026
+  inputs: {gross_33a: 200000}
+  expected:
+    deduccion_20: 40000.00
+    deduccion_20_capped: false
+    renta_neta_4ta: 160000.00
+    net_work_income: 160000.00
+    deduccion_7uit: 38500.00
+    deduccion_3uit: 0.00
+    renta_neta_imponible: 121500.00
+    impuesto_calculado: 15705.00
+    saldo: 15705.00
+    obligado_dj_anual: true
+  fuente: "Caso obligatorio 3 del spec. Art. 53 LIR (acumulativo)."
+  verificacion_manual: |
+    Ded 20% = 40,000. Neta 160,000. Imponible 160,000 − 38,500 = 121,500.
+    Tramo1 27,500×0.08 = 2,200.
+    Tramo2 (110,000−27,500)=82,500×0.14 = 11,550.
+    Tramo3 (121,500−110,000)=11,500×0.17 = 1,955.
+    Total 2,200+11,550+1,955 = 15,705.00.
+
+- id: anual_2025_03_tres_tramos_multiaño
+  tipo: anual
+  descripcion: "Mismo 200,000 que el caso 2026, pero en 2025 (UIT distinta)."
+  año_fiscal: 2025
+  inputs: {gross_33a: 200000}
+  expected:
+    deduccion_20: 40000.00
+    deduccion_20_capped: false
+    renta_neta_4ta: 160000.00
+    net_work_income: 160000.00
+    deduccion_7uit: 37450.00
+    deduccion_3uit: 0.00
+    renta_neta_imponible: 122550.00
+    impuesto_calculado: 16018.50
+    saldo: 16018.50
+    obligado_dj_anual: true
+  fuente: "Multi-año: confirma que la UIT cambia el resultado. Art. 53 LIR."
+  verificacion_manual: |
+    Ded 20% = 40,000. Neta 160,000. Imponible 160,000 − 37,450 = 122,550.
+    Tramo1 26,750×0.08 = 2,140.
+    Tramo2 (107,000−26,750)=80,250×0.14 = 11,235.
+    Tramo3 (122,550−107,000)=15,550×0.17 = 2,643.50.
+    Total 2,140+11,235+2,643.50 = 16,018.50.
+
+- id: anual_2026_04_tope_24uit
+  tipo: anual
+  descripcion: "S/700,000 (33a) 2026: deducción 20% topada en 24 UIT. (Caso 4.)"
+  año_fiscal: 2026
+  inputs: {gross_33a: 700000}
+  expected:
+    deduccion_20: 132000.00
+    deduccion_20_capped: true
+    renta_neta_4ta: 568000.00
+    net_work_income: 568000.00
+    deduccion_7uit: 38500.00
+    deduccion_3uit: 0.00
+    renta_neta_imponible: 529500.00
+    impuesto_calculado: 123375.00
+    saldo: 123375.00
+    obligado_dj_anual: true
+  fuente: "Caso obligatorio 4 del spec. Art. 45 LIR (tope 24 UIT)."
+  verificacion_manual: |
+    20% de 700,000 = 140,000 > 24UIT(132,000) → se topa en 132,000 (capped).
+    Neta 568,000. Imponible 568,000 − 38,500 = 529,500 (cruza los 5 tramos).
+    Acumulado hasta 45UIT(247,500): 2,200+11,550+14,025+11,000 = 38,775.
+    Tramo5 (529,500−247,500)=282,000×0.30 = 84,600. Total 123,375.00.
+
+- id: anual_2025_04_tope_24uit
+  tipo: anual
+  descripcion: "S/700,000 (33a) 2025: tope 24 UIT = 128,400."
+  año_fiscal: 2025
+  inputs: {gross_33a: 700000}
+  expected:
+    deduccion_20: 128400.00
+    deduccion_20_capped: true
+    renta_neta_4ta: 571600.00
+    net_work_income: 571600.00
+    deduccion_7uit: 37450.00
+    deduccion_3uit: 0.00
+    renta_neta_imponible: 534150.00
+    impuesto_calculado: 125737.50
+    saldo: 125737.50
+    obligado_dj_anual: true
+  fuente: "Art. 45 LIR (tope 24 UIT 2025 = 128,400)."
+  verificacion_manual: |
+    20% de 700,000 = 140,000 > 128,400 → tope 128,400. Neta 571,600.
+    Imponible 571,600 − 37,450 = 534,150. Acumulado a 45UIT(240,750):
+    2,140+11,235+13,642.50+10,700 = 37,717.50.
+    Tramo5 (534,150−240,750)=293,400×0.30 = 88,020. Total 125,737.50.
+
+# -----------------------------------------------------------------------------
+# C. FRONTERAS DE TRAMOS (boundary) — Art. 53
+# -----------------------------------------------------------------------------
+- id: anual_2025_05_borde_5uit_exacto
+  tipo: anual
+  descripcion: "Imponible EXACTAMENTE en 5 UIT (2025): todo al 8%."
+  año_fiscal: 2025
+  inputs: {gross_33b: 64200}
+  expected:
+    deduccion_20: 0.00
+    deduccion_20_capped: false
+    renta_neta_4ta: 64200.00
+    net_work_income: 64200.00
+    deduccion_7uit: 37450.00
+    deduccion_3uit: 0.00
+    renta_neta_imponible: 26750.00
+    impuesto_calculado: 2140.00
+    saldo: 2140.00
+    obligado_dj_anual: true
+  fuente: "Art. 53 LIR, frontera tramo 1/2."
+  verificacion_manual: |
+    33b sin 20%. Imponible 64,200 − 37,450 = 26,750 = 5 UIT exacto.
+    Todo en tramo 1: 26,750×0.08 = 2,140.00.
+
+- id: anual_2025_06_borde_5uit_mas_uno
+  tipo: anual
+  descripcion: "Imponible un sol por encima de 5 UIT: cruza al tramo 2 (14%)."
+  año_fiscal: 2025
+  inputs: {gross_33b: 64201}
+  expected:
+    deduccion_20: 0.00
+    deduccion_20_capped: false
+    renta_neta_4ta: 64201.00
+    net_work_income: 64201.00
+    deduccion_7uit: 37450.00
+    deduccion_3uit: 0.00
+    renta_neta_imponible: 26751.00
+    impuesto_calculado: 2140.14
+    saldo: 2140.14
+    obligado_dj_anual: true
+  fuente: "Art. 53 LIR, justo después de 5 UIT."
+  verificacion_manual: |
+    Imponible 26,751. Tramo1 26,750×0.08=2,140. Tramo2 1×0.14=0.14.
+    Total 2,140.14.
+
+- id: anual_2026_05_borde_20uit_exacto
+  tipo: anual
+  descripcion: "Imponible EXACTAMENTE en 20 UIT (2026): tramos 1+2 completos."
+  año_fiscal: 2026
+  inputs: {gross_33b: 148500}
+  expected:
+    deduccion_20: 0.00
+    deduccion_20_capped: false
+    renta_neta_4ta: 148500.00
+    net_work_income: 148500.00
+    deduccion_7uit: 38500.00
+    deduccion_3uit: 0.00
+    renta_neta_imponible: 110000.00
+    impuesto_calculado: 13750.00
+    saldo: 13750.00
+    obligado_dj_anual: true
+  fuente: "Art. 53 LIR, frontera tramo 2/3."
+  verificacion_manual: |
+    Imponible 148,500 − 38,500 = 110,000 = 20 UIT.
+    Tramo1 2,200 + Tramo2 82,500×0.14=11,550 = 13,750.00.
+
+- id: anual_2026_06_borde_35uit_mas_uno
+  tipo: anual
+  descripcion: "Imponible un sol sobre 35 UIT (2026): entra al tramo 4 (20%)."
+  año_fiscal: 2026
+  inputs: {gross_33b: 231001}
+  expected:
+    deduccion_20: 0.00
+    deduccion_20_capped: false
+    renta_neta_4ta: 231001.00
+    net_work_income: 231001.00
+    deduccion_7uit: 38500.00
+    deduccion_3uit: 0.00
+    renta_neta_imponible: 192501.00
+    impuesto_calculado: 27775.20
+    saldo: 27775.20
+    obligado_dj_anual: true
+  fuente: "Art. 53 LIR, justo después de 35 UIT."
+  verificacion_manual: |
+    Imponible 192,501. Acumulado a 35UIT(192,500): 2,200+11,550+14,025=27,775.
+    Tramo4 1×0.20=0.20. Total 27,775.20.
+
+- id: anual_2026_07_borde_45uit_exacto
+  tipo: anual
+  descripcion: "Imponible EXACTAMENTE en 45 UIT (2026): tramos 1-4 completos."
+  año_fiscal: 2026
+  inputs: {gross_33b: 286000}
+  expected:
+    deduccion_20: 0.00
+    deduccion_20_capped: false
+    renta_neta_4ta: 286000.00
+    net_work_income: 286000.00
+    deduccion_7uit: 38500.00
+    deduccion_3uit: 0.00
+    renta_neta_imponible: 247500.00
+    impuesto_calculado: 38775.00
+    saldo: 38775.00
+    obligado_dj_anual: true
+  fuente: "Art. 53 LIR, frontera tramo 4/5."
+  verificacion_manual: |
+    Imponible 286,000 − 38,500 = 247,500 = 45 UIT.
+    2,200+11,550+14,025+11,000 = 38,775.00.
+
+- id: anual_2026_08_quinto_tramo
+  tipo: anual
+  descripcion: "Renta muy alta (33b): quinto tramo al 30%."
+  año_fiscal: 2026
+  inputs: {gross_33b: 400000}
+  expected:
+    deduccion_20: 0.00
+    deduccion_20_capped: false
+    renta_neta_4ta: 400000.00
+    net_work_income: 400000.00
+    deduccion_7uit: 38500.00
+    deduccion_3uit: 0.00
+    renta_neta_imponible: 361500.00
+    impuesto_calculado: 72975.00
+    saldo: 72975.00
+    obligado_dj_anual: true
+  fuente: "Art. 53 LIR, quinto tramo (30%)."
+  verificacion_manual: |
+    Imponible 400,000 − 38,500 = 361,500. Acumulado a 45UIT = 38,775.
+    Tramo5 (361,500−247,500)=114,000×0.30 = 34,200. Total 72,975.00.
+
+# -----------------------------------------------------------------------------
+# D. BORDES DE OBLIGACIÓN / RENTA NETA = 0
+# -----------------------------------------------------------------------------
+- id: anual_2025_07_bruto_igual_7uit
+  tipo: anual
+  descripcion: "Bruto 33a exactamente 7 UIT: no obligado (no supera el umbral)."
+  año_fiscal: 2025
+  inputs: {gross_33a: 37450}
+  expected:
+    deduccion_20: 7490.00
+    deduccion_20_capped: false
+    renta_neta_4ta: 29960.00
+    net_work_income: 29960.00
+    deduccion_7uit: 37450.00
+    deduccion_3uit: 0.00
+    renta_neta_imponible: 0.00
+    impuesto_calculado: 0.00
+    saldo: 0.00
+    obligado_dj_anual: false
+  fuente: "Umbral DJ anual = 7 UIT (proxy del motor). RS 271-2019/SUNAT (matiz)."
+  verificacion_manual: |
+    Bruto 37,450 = 7 UIT exacto. Obligado si bruto > 7UIT (estricto) → 37,450 >
+    37,450 es falso → NO obligado. Además imponible 0 → impuesto 0.
+
+- id: anual_2025_08_neta_igual_7uit
+  tipo: anual
+  descripcion: "Renta neta exactamente 7 UIT (33b): imponible 0, impuesto 0."
+  año_fiscal: 2025
+  inputs: {gross_33b: 37450}
+  expected:
+    deduccion_20: 0.00
+    deduccion_20_capped: false
+    renta_neta_4ta: 37450.00
+    net_work_income: 37450.00
+    deduccion_7uit: 37450.00
+    deduccion_3uit: 0.00
+    renta_neta_imponible: 0.00
+    impuesto_calculado: 0.00
+    saldo: 0.00
+    obligado_dj_anual: false
+  fuente: "Art. 46, 53 LIR. Frontera imponible = 0."
+  verificacion_manual: |
+    Neta 37,450 = 7UIT → imponible 0 → impuesto 0. Obligado: 37,450 > 37,450? No.
+
+- id: anual_2025_09_neta_7uit_mas_uno
+  tipo: anual
+  descripcion: "Un sol de renta neta sobre 7 UIT: aparece impuesto mínimo."
+  año_fiscal: 2025
+  inputs: {gross_33b: 37451}
+  expected:
+    deduccion_20: 0.00
+    deduccion_20_capped: false
+    renta_neta_4ta: 37451.00
+    net_work_income: 37451.00
+    deduccion_7uit: 37450.00
+    deduccion_3uit: 0.00
+    renta_neta_imponible: 1.00
+    impuesto_calculado: 0.08
+    saldo: 0.08
+    obligado_dj_anual: true
+  fuente: "Art. 53 LIR, base imponible mínima."
+  verificacion_manual: |
+    Imponible 1.00. 1×0.08 = 0.08. Obligado: 37,451 > 37,450 → sí.
+
+- id: anual_2026_09_neta_igual_7uit
+  tipo: anual
+  descripcion: "33b exactamente 7 UIT 2026: imponible 0, no obligado."
+  año_fiscal: 2026
+  inputs: {gross_33b: 38500}
+  expected:
+    deduccion_20: 0.00
+    deduccion_20_capped: false
+    renta_neta_4ta: 38500.00
+    net_work_income: 38500.00
+    deduccion_7uit: 38500.00
+    deduccion_3uit: 0.00
+    renta_neta_imponible: 0.00
+    impuesto_calculado: 0.00
+    saldo: 0.00
+    obligado_dj_anual: false
+  fuente: "Art. 46 LIR. Frontera imponible = 0 (2026)."
+  verificacion_manual: |
+    Neta 38,500 = 7UIT → imponible 0. Obligado: 38,500 > 38,500? No.
+
+# -----------------------------------------------------------------------------
+# E. GASTOS ADICIONALES 3 UIT (Art. 46)
+# -----------------------------------------------------------------------------
+- id: anual_2026_10_gastos_3uit
+  tipo: anual
+  descripcion: "S/120,000 + gastos sustentados y bancarizados. (Caso 8 del spec.)"
+  año_fiscal: 2026
+  inputs:
+    gross_33a: 120000
+    deductible_expenses:
+      - {expense_type: restaurantes_hoteles_bares, amount_paid: 20000, bancarizado: true}
+      - {expense_type: honorarios_medicos_odontologicos, amount_paid: 10000, bancarizado: true}
+      - {expense_type: servicios_profesionales, amount_paid: 15000, bancarizado: true}
+  expected:
+    deduccion_20: 24000.00
+    deduccion_20_capped: false
+    renta_neta_4ta: 96000.00
+    net_work_income: 96000.00
+    deduccion_7uit: 38500.00
+    deduccion_3uit: 10500.00
+    renta_neta_imponible: 47000.00
+    impuesto_calculado: 4930.00
+    saldo: 4930.00
+    obligado_dj_anual: true
+  fuente: "Caso obligatorio 8 del spec. Art. 46 LIR (15%/30%/30%)."
+  verificacion_manual: |
+    Ded 20% = 24,000. Neta 96,000.
+    Gasto deducible: restaurantes 20,000×0.15=3,000; médicos 10,000×0.30=3,000;
+    servicios 15,000×0.30=4,500. Total 10,500 (< 3UIT=16,500).
+    Imponible 96,000 − 38,500 − 10,500 = 47,000.
+    Tramo1 2,200 + (47,000−27,500)=19,500×0.14=2,730 = 4,930.00.
+
+- id: anual_2026_11_gastos_3uit_topado
+  tipo: anual
+  descripcion: "Gasto que excede el tope de 3 UIT: se topa en 16,500."
+  año_fiscal: 2026
+  inputs:
+    gross_33a: 200000
+    deductible_expenses:
+      - {expense_type: alquiler_inmuebles, amount_paid: 60000, bancarizado: true}
+  expected:
+    deduccion_20: 40000.00
+    deduccion_20_capped: false
+    renta_neta_4ta: 160000.00
+    net_work_income: 160000.00
+    deduccion_7uit: 38500.00
+    deduccion_3uit: 16500.00
+    renta_neta_imponible: 105000.00
+    impuesto_calculado: 13050.00
+    saldo: 13050.00
+    obligado_dj_anual: true
+  fuente: "Art. 46 LIR, tope 3 UIT (2026 = 16,500)."
+  verificacion_manual: |
+    Alquiler 60,000×0.30 = 18,000 > 3UIT(16,500) → topado a 16,500.
+    Imponible 160,000 − 38,500 − 16,500 = 105,000.
+    Tramo1 2,200 + (105,000−27,500)=77,500×0.14=10,850 = 13,050.00.
+
+- id: anual_2026_12_gasto_no_bancarizado_excluido
+  tipo: anual
+  descripcion: "Gasto >= S/2,000 no bancarizado: no es deducible (3 UIT = 0)."
+  año_fiscal: 2026
+  inputs:
+    gross_33a: 120000
+    deductible_expenses:
+      - {expense_type: servicios_profesionales, amount_paid: 5000, bancarizado: false}
+  expected:
+    deduccion_20: 24000.00
+    deduccion_20_capped: false
+    renta_neta_4ta: 96000.00
+    net_work_income: 96000.00
+    deduccion_7uit: 38500.00
+    deduccion_3uit: 0.00
+    renta_neta_imponible: 57500.00
+    impuesto_calculado: 6400.00
+    saldo: 6400.00
+    obligado_dj_anual: true
+  fuente: "Art. 46 LIR + requisito de bancarización (pago >= S/2,000)."
+  verificacion_manual: |
+    Servicio 5,000 ≥ 2,000 y NO bancarizado → excluido → ded 3UIT = 0.
+    Imponible 96,000 − 38,500 = 57,500.
+    Tramo1 2,200 + (57,500−27,500)=30,000×0.14=4,200 = 6,400.00.
+
+- id: anual_2026_13_gasto_menor_2000_sin_banco
+  tipo: anual
+  descripcion: "Gasto < S/2,000 no requiere bancarización: sí deducible."
+  año_fiscal: 2026
+  inputs:
+    gross_33a: 120000
+    deductible_expenses:
+      - {expense_type: honorarios_medicos_odontologicos, amount_paid: 1500, bancarizado: false}
+  expected:
+    deduccion_20: 24000.00
+    deduccion_20_capped: false
+    renta_neta_4ta: 96000.00
+    net_work_income: 96000.00
+    deduccion_7uit: 38500.00
+    deduccion_3uit: 450.00
+    renta_neta_imponible: 57050.00
+    impuesto_calculado: 6337.00
+    saldo: 6337.00
+    obligado_dj_anual: true
+  fuente: "Art. 46 LIR. Bancarización solo exigible desde S/2,000."
+  verificacion_manual: |
+    Médico 1,500 < 2,000 → no exige banco → deducible 1,500×0.30 = 450.
+    Imponible 96,000 − 38,500 − 450 = 57,050.
+    Tramo1 2,200 + (57,050−27,500)=29,550×0.14=4,137 = 6,337.00.
+
+# -----------------------------------------------------------------------------
+# F. RETENCIONES Y PAGOS A CUENTA / SALDOS
+# -----------------------------------------------------------------------------
+- id: anual_2025_10_saldo_a_favor_contribuyente
+  tipo: anual
+  descripcion: "Retenciones > impuesto → saldo a favor del contribuyente (negativo)."
+  año_fiscal: 2025
+  inputs: {gross_33a: 60000, retentions_total: 1000}
+  expected:
+    deduccion_20: 12000.00
+    deduccion_20_capped: false
+    renta_neta_4ta: 48000.00
+    net_work_income: 48000.00
+    deduccion_7uit: 37450.00
+    deduccion_3uit: 0.00
+    renta_neta_imponible: 10550.00
+    impuesto_calculado: 844.00
+    saldo: -156.00
+    obligado_dj_anual: true
+  fuente: "Art. 87 LIR. Saldo a favor del contribuyente (devolución/compensación)."
+  verificacion_manual: |
+    Impuesto 844. Créditos: retenciones 1,000. Saldo 844 − 1,000 = −156.00.
+    Negativo = a favor del contribuyente.
+
+- id: anual_2026_14_saldo_a_favor_fisco_con_pac
+  tipo: anual
+  descripcion: "Pagos a cuenta parciales → queda saldo a favor del fisco."
+  año_fiscal: 2026
+  inputs: {gross_33a: 120000, payments_on_account_total: 5000}
+  expected:
+    deduccion_20: 24000.00
+    deduccion_20_capped: false
+    renta_neta_4ta: 96000.00
+    net_work_income: 96000.00
+    deduccion_7uit: 38500.00
+    deduccion_3uit: 0.00
+    renta_neta_imponible: 57500.00
+    impuesto_calculado: 6400.00
+    saldo: 1400.00
+    obligado_dj_anual: true
+  fuente: "Art. 86, 87 LIR. Crédito por pagos a cuenta."
+  verificacion_manual: |
+    Impuesto 6,400. Pagos a cuenta 5,000. Saldo 6,400 − 5,000 = 1,400.00 (a pagar).
+
+- id: anual_2026_15_devolucion_retenciones
+  tipo: anual
+  descripcion: "Retenciones exceden impuesto → devolución."
+  año_fiscal: 2026
+  inputs: {gross_33a: 120000, retentions_total: 8000}
+  expected:
+    deduccion_20: 24000.00
+    deduccion_20_capped: false
+    renta_neta_4ta: 96000.00
+    net_work_income: 96000.00
+    deduccion_7uit: 38500.00
+    deduccion_3uit: 0.00
+    renta_neta_imponible: 57500.00
+    impuesto_calculado: 6400.00
+    saldo: -1600.00
+    obligado_dj_anual: true
+  fuente: "Art. 87 LIR. Saldo a favor (devolución FV 1649)."
+  verificacion_manual: |
+    Impuesto 6,400. Retenciones 8,000. Saldo 6,400 − 8,000 = −1,600.00.
+
+# -----------------------------------------------------------------------------
+# G. RENTA MIXTA (4ta+5ta), DONACIONES, ITF
+# -----------------------------------------------------------------------------
+- id: anual_2026_16_cuarta_mas_quinta
+  tipo: anual
+  descripcion: "Independiente con sueldo (5ta): se suma la renta neta de 5ta."
+  año_fiscal: 2026
+  inputs: {gross_33a: 50000, fifth_category_net: 40000}
+  expected:
+    deduccion_20: 10000.00
+    deduccion_20_capped: false
+    renta_neta_4ta: 40000.00
+    net_work_income: 80000.00
+    deduccion_7uit: 38500.00
+    deduccion_3uit: 0.00
+    renta_neta_imponible: 41500.00
+    impuesto_calculado: 4160.00
+    saldo: 4160.00
+    obligado_dj_anual: true
+  fuente: "Art. 33, 53 LIR. Renta neta de trabajo = 4ta + 5ta."
+  verificacion_manual: |
+    Ded 20% sobre 33a = 10,000. Neta 4ta 40,000. + 5ta 40,000 = RNT 80,000.
+    Imponible 80,000 − 38,500 = 41,500. 2,200 + 14,000×0.14=1,960 = 4,160.00.
+    Obligado anual usa bruto de 4ta (50,000) > 38,500 → sí.
+
+- id: anual_2026_17_donaciones_topadas
+  tipo: anual
+  descripcion: "Donación que excede el tope del 10% de la RNT."
+  año_fiscal: 2026
+  inputs: {gross_33b: 100000, donations: 20000}
+  expected:
+    deduccion_20: 0.00
+    deduccion_20_capped: false
+    renta_neta_4ta: 100000.00
+    net_work_income: 100000.00
+    deduccion_7uit: 38500.00
+    deduccion_3uit: 0.00
+    renta_neta_imponible: 51500.00
+    impuesto_calculado: 5560.00
+    saldo: 5560.00
+    obligado_dj_anual: true
+  fuente: "Art. 49 LIR. Donaciones deducibles máx. 10% de la RNT."
+  verificacion_manual: |
+    Tope donación = 10%×100,000 = 10,000. Donación 20,000 → se deduce 10,000.
+    Imponible 100,000 − 38,500 − 10,000 = 51,500.
+    2,200 + (51,500−27,500)=24,000×0.14=3,360 = 5,560.00.
+
+- id: anual_2026_18_itf
+  tipo: anual
+  descripcion: "Deducción del ITF pagado."
+  año_fiscal: 2026
+  inputs: {gross_33b: 100000, itf_paid: 500}
+  expected:
+    deduccion_20: 0.00
+    deduccion_20_capped: false
+    renta_neta_4ta: 100000.00
+    net_work_income: 100000.00
+    deduccion_7uit: 38500.00
+    deduccion_3uit: 0.00
+    renta_neta_imponible: 61000.00
+    impuesto_calculado: 6890.00
+    saldo: 6890.00
+    obligado_dj_anual: true
+  fuente: "Art. 49 LIR. ITF deducible de la renta neta de trabajo."
+  verificacion_manual: |
+    Imponible 100,000 − 38,500 − 500 = 61,000.
+    2,200 + (61,000−27,500)=33,500×0.14=4,690 = 6,890.00.
+
+- id: anual_2026_19_donacion_bajo_tope_e_itf
+  tipo: anual
+  descripcion: "Donación bajo el tope + ITF, ambos deducibles íntegramente."
+  año_fiscal: 2026
+  inputs: {gross_33a: 150000, donations: 2000, itf_paid: 300}
+  expected:
+    deduccion_20: 30000.00
+    deduccion_20_capped: false
+    renta_neta_4ta: 120000.00
+    net_work_income: 120000.00
+    deduccion_7uit: 38500.00
+    deduccion_3uit: 0.00
+    renta_neta_imponible: 79200.00
+    impuesto_calculado: 9438.00
+    saldo: 9438.00
+    obligado_dj_anual: true
+  fuente: "Art. 45, 49, 53 LIR."
+  verificacion_manual: |
+    Ded 20% = 30,000. Neta 120,000. Tope donación = 12,000 → 2,000 íntegro.
+    Imponible 120,000 − 38,500 − 2,000 − 300 = 79,200.
+    2,200 + (79,200−27,500)=51,700×0.14=7,238 = 9,438.00.
+
+# -----------------------------------------------------------------------------
+# H. CASOS LÍMITE RAROS
+# -----------------------------------------------------------------------------
+- id: anual_2026_20_ingreso_cero
+  tipo: anual
+  descripcion: "Ingreso 0: todo cero, sin obligación."
+  año_fiscal: 2026
+  inputs: {gross_33a: 0}
+  expected:
+    deduccion_20: 0.00
+    deduccion_20_capped: false
+    renta_neta_4ta: 0.00
+    net_work_income: 0.00
+    deduccion_7uit: 38500.00
+    deduccion_3uit: 0.00
+    renta_neta_imponible: 0.00
+    impuesto_calculado: 0.00
+    saldo: 0.00
+    obligado_dj_anual: false
+  fuente: "Caso degenerado. Sin renta no hay impuesto ni obligación."
+  verificacion_manual: |
+    gross_33a 0 → ded 20% 0 (regla: si bruto ≤ 0 no aplica). Todo 0.
+
+- id: anual_2026_21_decimales_redondeo
+  tipo: anual
+  descripcion: "Monto con céntimos: verifica redondeo HALF_UP del motor."
+  año_fiscal: 2026
+  inputs: {gross_33b: 50000.55}
+  expected:
+    deduccion_20: 0.00
+    deduccion_20_capped: false
+    renta_neta_4ta: 50000.55
+    net_work_income: 50000.55
+    deduccion_7uit: 38500.00
+    deduccion_3uit: 0.00
+    renta_neta_imponible: 11500.55
+    impuesto_calculado: 920.04
+    saldo: 920.04
+    obligado_dj_anual: true
+  fuente: "src/money.py (HALF_UP, 2 decimales). NOTA: SUNAT redondearía a soles."
+  verificacion_manual: |
+    Imponible 50,000.55 − 38,500 = 11,500.55 (< 5UIT).
+    11,500.55 × 0.08 = 920.044 → HALF_UP a 2 decimales = 920.04.
+    (Bajo redondeo SUNAT a soles enteros el impuesto sería S/ 920.)
+
+# -----------------------------------------------------------------------------
+# I. RETENCIÓN DE UN RECIBO (Art. 74)
+# -----------------------------------------------------------------------------
+- id: retencion_2026_01_bajo_umbral
+  tipo: retencion
+  descripcion: "Recibo de S/1,500 exactos: no se retiene."
+  año_fiscal: 2026
+  inputs: {receipt_amount: 1500, has_active_suspension: false}
+  expected: {retention: 0.00, applied: false}
+  fuente: "Art. 74 LIR. No se retiene si el recibo es ≤ S/1,500."
+  verificacion_manual: "1,500 ≤ 1,500 → no se retiene."
+
+- id: retencion_2026_02_sobre_umbral
+  tipo: retencion
+  descripcion: "Recibo S/1,501: se retiene 8%."
+  año_fiscal: 2026
+  inputs: {receipt_amount: 1501, has_active_suspension: false}
+  expected: {retention: 120.08, applied: true}
+  fuente: "Art. 74 LIR. 8% del recibo cuando supera S/1,500."
+  verificacion_manual: "1,501 > 1,500 → 1,501 × 0.08 = 120.08."
+
+- id: retencion_2026_03_normal
+  tipo: retencion
+  descripcion: "Recibo S/5,000: retención 8%."
+  año_fiscal: 2026
+  inputs: {receipt_amount: 5000, has_active_suspension: false}
+  expected: {retention: 400.00, applied: true}
+  fuente: "Art. 74 LIR."
+  verificacion_manual: "5,000 × 0.08 = 400.00."
+
+- id: retencion_2026_04_con_suspension
+  tipo: retencion
+  descripcion: "Con constancia de suspensión vigente: no se retiene aunque supere."
+  año_fiscal: 2026
+  inputs: {receipt_amount: 5000, has_active_suspension: true}
+  expected: {retention: 0.00, applied: false}
+  fuente: "Art. 74 LIR + suspensión (FV 1609)."
+  verificacion_manual: "Suspensión vigente → no se retiene."
+
+- id: retencion_2026_05_justo_debajo
+  tipo: retencion
+  descripcion: "Recibo S/1,499.99: bajo el umbral, no se retiene."
+  año_fiscal: 2026
+  inputs: {receipt_amount: 1499.99, has_active_suspension: false}
+  expected: {retention: 0.00, applied: false}
+  fuente: "Art. 74 LIR."
+  verificacion_manual: "1,499.99 ≤ 1,500 → no se retiene."
+
+- id: retencion_2025_01_normal
+  tipo: retencion
+  descripcion: "Recibo S/3,000 en 2025: retención 8%."
+  año_fiscal: 2025
+  inputs: {receipt_amount: 3000, has_active_suspension: false}
+  expected: {retention: 240.00, applied: true}
+  fuente: "Art. 74 LIR (tasa 8% estable)."
+  verificacion_manual: "3,000 × 0.08 = 240.00."
+
+# -----------------------------------------------------------------------------
+# J. PAGO A CUENTA MENSUAL (Art. 86)
+# -----------------------------------------------------------------------------
+- id: pago_2026_01_sin_retencion
+  tipo: pago_cuenta
+  descripcion: "Mes S/5,000 sin retención previa: paga 8% completo."
+  año_fiscal: 2026
+  inputs: {gross_income: 5000, retentions: 0, month: 3, profile: only_4ta}
+  expected: {gross_tax: 400.00, payment_due: 400.00, is_obligated: true}
+  fuente: "Art. 86 LIR. 8% del mes − retenciones."
+  verificacion_manual: "5,000×0.08=400. Sin retención → paga 400. 5,000>4,010 → obligado."
+
+- id: pago_2026_02_retencion_cubre
+  tipo: pago_cuenta
+  descripcion: "Retención del mes iguala el 8%: pago a cuenta 0."
+  año_fiscal: 2026
+  inputs: {gross_income: 5000, retentions: 400, month: 3, profile: only_4ta}
+  expected: {gross_tax: 400.00, payment_due: 0.00, is_obligated: true}
+  fuente: "Art. 86 LIR."
+  verificacion_manual: "400 − 400 = 0. Sigue obligado a declarar (5,000>4,010)."
+
+- id: pago_2026_03_retencion_parcial
+  tipo: pago_cuenta
+  descripcion: "Retención parcial: paga la diferencia."
+  año_fiscal: 2026
+  inputs: {gross_income: 5000, retentions: 200, month: 3, profile: only_4ta}
+  expected: {gross_tax: 400.00, payment_due: 200.00, is_obligated: true}
+  fuente: "Art. 86 LIR."
+  verificacion_manual: "400 − 200 = 200.00."
+
+- id: pago_2026_04_umbral_exacto
+  tipo: pago_cuenta
+  descripcion: "Ingreso = umbral mensual (4,010): NO obligado (no lo supera)."
+  año_fiscal: 2026
+  inputs: {gross_income: 4010, retentions: 0, month: 5, profile: only_4ta}
+  expected: {gross_tax: 320.80, payment_due: 320.80, is_obligated: false}
+  fuente: "RS 000390-2025/SUNAT (umbral 4,010). Criterio estricto (>)."
+  verificacion_manual: "4,010 > 4,010 es falso → no obligado. (El cálculo del 8% sí se reporta: 320.80.)"
+
+- id: pago_2026_05_umbral_mas_uno
+  tipo: pago_cuenta
+  descripcion: "Un sol sobre el umbral: obligado."
+  año_fiscal: 2026
+  inputs: {gross_income: 4011, retentions: 0, month: 5, profile: only_4ta}
+  expected: {gross_tax: 320.88, payment_due: 320.88, is_obligated: true}
+  fuente: "RS 000390-2025/SUNAT."
+  verificacion_manual: "4,011 > 4,010 → obligado. 4,011×0.08=320.88."
+
+- id: pago_2026_06_director
+  tipo: pago_cuenta
+  descripcion: "Perfil director: umbral menor (3,208)."
+  año_fiscal: 2026
+  inputs: {gross_income: 3500, retentions: 0, month: 2, profile: director}
+  expected: {gross_tax: 280.00, payment_due: 280.00, is_obligated: true}
+  fuente: "RS 000390-2025/SUNAT lit. b (3,208)."
+  verificacion_manual: "3,500 > 3,208 → obligado. 3,500×0.08=280.00."
+
+- id: pago_2025_01_umbral_exacto
+  tipo: pago_cuenta
+  descripcion: "2025: ingreso = umbral (3,901): no obligado."
+  año_fiscal: 2025
+  inputs: {gross_income: 3901, retentions: 0, month: 1, profile: only_4ta}
+  expected: {gross_tax: 312.08, payment_due: 312.08, is_obligated: false}
+  fuente: "RS 000297-2024/SUNAT lit. a (3,901)."
+  verificacion_manual: "3,901 > 3,901 falso → no obligado. 3,901×0.08=312.08."
+
+- id: pago_2025_02_umbral_mas_uno
+  tipo: pago_cuenta
+  descripcion: "2025: un sol sobre el umbral: obligado."
+  año_fiscal: 2025
+  inputs: {gross_income: 3902, retentions: 0, month: 1, profile: only_4ta}
+  expected: {gross_tax: 312.16, payment_due: 312.16, is_obligated: true}
+  fuente: "RS 000297-2024/SUNAT lit. a."
+  verificacion_manual: "3,902 > 3,901 → obligado. 3,902×0.08=312.16."
+
+- id: pago_2026_07_retencion_excede
+  tipo: pago_cuenta
+  descripcion: "Retención supera el 8%: pago a cuenta no es negativo (0)."
+  año_fiscal: 2026
+  inputs: {gross_income: 5000, retentions: 500, month: 4, profile: only_4ta}
+  expected: {gross_tax: 400.00, payment_due: 0.00, is_obligated: true}
+  fuente: "Art. 86 LIR. El pago a cuenta nunca es negativo."
+  verificacion_manual: "400 − 500 = −100 → se trunca a 0.00."
+
+# -----------------------------------------------------------------------------
+# K. OBLIGACIONES (mensual / anual / suspensión)
+# -----------------------------------------------------------------------------
+- id: oblig_2026_01_bordes_only4ta
+  tipo: obligaciones
+  descripcion: "2026 only_4ta en los bordes exactos de cada umbral."
+  año_fiscal: 2026
+  inputs:
+    monthly_income: 4000
+    projected_annual_income: 48125
+    annual_gross: 50000
+    profile: only_4ta
+  expected:
+    must_declare_monthly: false
+    must_declare_annual: true
+    can_request_suspension: true
+  fuente: "RS 000390-2025/SUNAT; umbral DJ 7 UIT."
+  verificacion_manual: |
+    Mensual: 4,000 > 4,010? No → no obligado mensual.
+    Anual: 50,000 > 38,500 (7UIT) → obligado.
+    Suspensión: 48,125 ≤ 48,125 → procede (borde inclusivo).
+
+- id: oblig_2026_02_supera_todo
+  tipo: obligaciones
+  descripcion: "2026 only_4ta apenas sobre los umbrales mensual/suspensión."
+  año_fiscal: 2026
+  inputs:
+    monthly_income: 4011
+    projected_annual_income: 48126
+    annual_gross: 30000
+    profile: only_4ta
+  expected:
+    must_declare_monthly: true
+    must_declare_annual: false
+    can_request_suspension: false
+  fuente: "RS 000390-2025/SUNAT."
+  verificacion_manual: |
+    Mensual: 4,011 > 4,010 → obligado. Anual: 30,000 > 38,500? No.
+    Suspensión: 48,126 ≤ 48,125? No → no procede.
+
+- id: oblig_2025_01_bordes_only4ta
+  tipo: obligaciones
+  descripcion: "2025 only_4ta en los bordes exactos."
+  año_fiscal: 2025
+  inputs:
+    monthly_income: 3901
+    projected_annual_income: 46813
+    annual_gross: 37450
+    profile: only_4ta
+  expected:
+    must_declare_monthly: false
+    must_declare_annual: false
+    can_request_suspension: true
+  fuente: "RS 000297-2024/SUNAT (3,901 / 46,813); 7UIT 2025 = 37,450."
+  verificacion_manual: |
+    Mensual: 3,901 > 3,901? No. Anual: 37,450 > 37,450? No.
+    Suspensión: 46,813 ≤ 46,813 → procede.
+
+- id: oblig_2025_02_director
+  tipo: obligaciones
+  descripcion: "2025 director con ingresos altos: obligado en todo, no suspende."
+  año_fiscal: 2025
+  inputs:
+    monthly_income: 5000
+    projected_annual_income: 50000
+    annual_gross: 100000
+    profile: director
+  expected:
+    must_declare_monthly: true
+    must_declare_annual: true
+    can_request_suspension: false
+  fuente: "RS 000297-2024/SUNAT lit. b (3,121 / 37,450)."
+  verificacion_manual: |
+    Mensual: 5,000 > 3,121 → obligado. Anual: 100,000 > 37,450 → obligado.
+    Suspensión: 50,000 ≤ 37,450? No → no procede.
+
+- id: oblig_2026_03_director_bordes
+  tipo: obligaciones
+  descripcion: "2026 director en bordes del umbral mensual y de suspensión."
+  año_fiscal: 2026
+  inputs:
+    monthly_income: 3208
+    projected_annual_income: 38500
+    annual_gross: 40000
+    profile: director
+  expected:
+    must_declare_monthly: false
+    must_declare_annual: true
+    can_request_suspension: true
+  fuente: "RS 000390-2025/SUNAT lit. b (3,208 / 38,500)."
+  verificacion_manual: |
+    Mensual: 3,208 > 3,208? No. Anual: 40,000 > 38,500 → obligado.
+    Suspensión: 38,500 ≤ 38,500 → procede.
