@@ -63,3 +63,30 @@
   30% es cerrada y la fija el Reglamento (DS 248-2018-EF y modificatorias). El
   motor no valida la profesión específica, solo el tipo de gasto. → matiz
   conocido; no bloquea cálculos.
+
+## Plataforma / integración SUNAT (de STRATEGY.md y MVP_PLAN.md)
+
+### Q6. Esquema XML del Recibo por Honorarios Electrónico (RHE)
+- Para la ingesta por XML (F2) hay que confirmar el **esquema exacto** del XML del
+  RHE (UBL de SUNAT): nombres de campos para monto bruto, retención, fecha de
+  emisión/cobro, tipo de renta. No se construye el parser hasta tener un XML real
+  de muestra y el esquema oficial. PDF como fallback frágil.
+
+### Q7. Mapeo de casillas del Formulario Virtual 709
+- La declaración guiada (F2/F3) requiere mapear cada monto del motor a la
+  **casilla** correspondiente del FV 709 y a la "información personalizada"
+  pre-llenada de SUNAT. El catálogo de casillas debe confirmarse contra la
+  cartilla/ayuda oficial del 709 del ejercicio. → abierto hasta F2.
+
+### Q8. Cronograma de vencimientos por ejercicio
+- Las fechas de la DJ anual por último dígito de RUC las fija SUNAT cada año por
+  resolución. La tabla del calendario (F5) debe poblarse del cronograma oficial
+  del ejercicio vigente y citarse. Nota de realidad: el cronograma de la DJ anual
+  2025 vence entre abril y el 27/05/2026 (RUC en 0), es decir ya prácticamente
+  vencido a junio 2026; el calendario debe indicar estado y apuntar al siguiente.
+
+### Q9. Modelo de "ahorro" y "saldo a favor" del asesor de suspensión
+- El cálculo de "cuánto dejarías de que te retengan" y "saldo a favor estimado"
+  debe definirse con precisión (supuestos de proyección de ingresos restantes,
+  retenciones ya sufridas) y verificarse con casos en el ground truth antes de
+  exponerse. No se promete devolución automática.
