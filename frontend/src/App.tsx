@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { AnnualCalculator } from "./components/AnnualCalculator";
 import { SuspensionAdvisor } from "./components/SuspensionAdvisor";
+import { ProjectionScreen } from "./components/ProjectionScreen";
 import { supportedYears } from "./api";
 
-type Tab = "suspension" | "anual";
+type Tab = "suspension" | "proyeccion" | "anual";
 
 export default function App() {
   const [tab, setTab] = useState<Tab>("suspension");
@@ -28,6 +29,12 @@ export default function App() {
             ¿Me retienen de más?
           </button>
           <button
+            className={tab === "proyeccion" ? "active" : ""}
+            onClick={() => setTab("proyeccion")}
+          >
+            ¿Cuánto voy a deber?
+          </button>
+          <button
             className={tab === "anual" ? "active" : ""}
             onClick={() => setTab("anual")}
           >
@@ -37,11 +44,9 @@ export default function App() {
       </header>
 
       <main className="content">
-        {tab === "suspension" ? (
-          <SuspensionAdvisor years={years} />
-        ) : (
-          <AnnualCalculator years={years} />
-        )}
+        {tab === "suspension" && <SuspensionAdvisor years={years} />}
+        {tab === "proyeccion" && <ProjectionScreen years={years} />}
+        {tab === "anual" && <AnnualCalculator years={years} />}
       </main>
 
       <footer className="disclaimer">
